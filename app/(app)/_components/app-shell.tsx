@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Sidebar } from "./sidebar";
 import { MobileHeader } from "./mobile-header";
+import { ChatPanel } from "./chat-panel";
 import { SmsNotifications } from "@/components/sms-notifications";
 import { trpc } from "@/lib/trpc/client";
 
@@ -43,6 +44,7 @@ export function AppShell({ orgName, children }: Props) {
         <MobileHeader orgName={orgName} onMenuClick={() => setDrawerOpen(true)} />
         <div className="flex-1 overflow-y-auto">{children}</div>
       </main>
+      <ChatPanel />
       <SmsNotifications />
     </div>
   );

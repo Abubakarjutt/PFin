@@ -13,6 +13,7 @@ import {
   Eye,
   FileStack,
   PieChart,
+  MessageSquare,
 } from "lucide-react";
 
 type NavItem = {
@@ -203,6 +204,20 @@ export function Sidebar({
               ))}
             </div>
           ))}
+        </div>
+
+        {/* AI Chat */}
+        <div className="relative pt-3" style={{ borderTop: "1px solid rgba(235,245,240,0.08)" }}>
+          <button
+            className="sb-link w-full"
+            onClick={() => {
+              onNavigate?.();
+              window.dispatchEvent(new CustomEvent("open-chat"));
+            }}
+          >
+            <MessageSquare className="sb-icon h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
+            AI Chat
+          </button>
         </div>
 
         {/* Footer */}

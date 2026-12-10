@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, orgProcedure } from "@/server/trpc";
 import { Prisma } from "@prisma/client";
 import { periodFrom, getSpentForCategory, calcBudgetUtilization } from "@/server/services/easyfinance.service";
-import { budgetPeriodStart, dayOf } from "@/server/services/pf-cycle.service";
+import { budgetPeriodStart, dayOf, dateOf, localToday } from "@/server/services/pf-cycle.service";
 
 export const budgetsRouter = createTRPCRouter({
   list: orgProcedure
@@ -20,13 +20,17 @@ export const budgetsRouter = createTRPCRouter({
       // Spending in each budget's period. Monthly budgets follow the pay month
       // (they reset when the user closes the month); others are rolling windows.
       const now = new Date();
+      // Transactions are dated at UTC midnight of the user's LOCAL day, so "up to now" must
+      // run to the end of that day — otherwise today's spending drops out when the local date
+      // is ahead of UTC.
+      const until = new Date(dateOf(localToday()).getTime() + 86_400_000 - 1);
       const monthStart = await budgetPeriodStart(ctx.db, ctx.organisationId, "MONTHLY", now);
       return Promise.all(
         budgets.map(async (budget) => {
           const from = budget.period === "MONTHLY" ? monthStart : periodFrom(budget.period, now);
           // Exact category match: "in this category" (budgets/page.tsx copy),
           // so overlapping budgets don't double-count shared spend.
-          const spent = await getSpentForCategory(ctx.db, ctx.organisationId, budget.category, from, now, "exact");
+          const spent = await getSpentForCategory(ctx.db, ctx.organisationId, budget.category, from, until, "exact");
           const limit = Number(budget.limitAmount);
           return {
             ...budget,

@@ -98,6 +98,7 @@ model Organisation {
   pfCycles               PfCycle[]
   budgetPlans            BudgetPlan[]
   budgetReviews          BudgetReview[]
+  chatConversations      ChatConversation[]
 
   @@index([lsCustomerId])
 }
@@ -117,9 +118,10 @@ model User {
   organisationId String?
   organisation   Organisation? @relation(fields: [organisationId], references: [id])
 
-  accounts  Account[]  @relation("AuthAccounts")
-  sessions  Session[]
-  auditLogs AuditLog[]
+  accounts          Account[]          @relation("AuthAccounts")
+  sessions          Session[]
+  auditLogs         AuditLog[]
+  chatConversations ChatConversation[]
 
   @@index([organisationId])
 }
@@ -186,8 +188,71 @@ model AuditLog {
   @@index([organisationId, entityType, entityId])
 }
 
+// ─── Chat ─────────────────────────────────────────────────────────────────
+
+model ChatConversation {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  title          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  messages ChatMessage[]
+
+  @@index([organisationId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  content        String
+  toolCalls      Json?
+  toolResults    Json?
+  createdAt      DateTime         @default(now())
+
+  pendingActions ChatPendingAction[]
+
+  @@index([conversationId])
+}
+
+enum ChatActionStatus {
+  PENDING
+  EXECUTING
+  APPROVED
+  REJECTED
+  FAILED
+}
+
 // A data-changing action the AI chat proposed. Nothing is written until the
 // user approves it (CLAUDE.md: AI output always needs user confirmation).
+model ChatPendingAction {
+  id             String           @id @default(cuid())
+  organisationId String
+  userId         String
+  conversationId String
+  messageId      String
+  message        ChatMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  tool           String
+  args           Json
+  preview        Json // { title, fields: [{ label, value }] }
+  status         ChatActionStatus @default(PENDING)
+  result         Json?
+  summary        String?
+  error          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([messageId])
+  @@index([conversationId])
+  @@index([organisationId, status])
+}
+
 // ─── Personal Finance (EasyFinance module) ────────────────────────────────────
 
 enum BudgetPeriod {

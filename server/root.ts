@@ -8,6 +8,7 @@ import { statementTransactionsRouter } from "./routers/statementTransactions";
 import { pfCyclesRouter } from "@/server/routers/pfCycles";
 import { taxReportRouter } from "@/server/routers/taxReport";
 import { budgetsRouter } from "@/server/routers/budgets";
+import { chatRouter } from "@/server/routers/chat";
 import { budgetPlansRouter } from "@/server/routers/budgetPlans";
 import { goalsRouter } from "@/server/routers/goals";
 import { recurringItemsRouter } from "@/server/routers/recurringItems";
@@ -26,6 +27,7 @@ export const appRouter = createTRPCRouter({
   taxReport: taxReportRouter,
   budgets: budgetsRouter,
   budgetPlans: budgetPlansRouter,
+  chat: chatRouter,
   goals: goalsRouter,
   recurringItems: recurringItemsRouter,
   watchlists: watchlistsRouter,
