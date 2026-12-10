@@ -50,10 +50,6 @@ The product ships as a local macOS/Windows desktop app (Electron + embedded Post
 see `desktop/`) — not a hosted web app. VPS/SaaS deployment infrastructure has been
 removed; see `git log` for that history if it's ever needed again.
 
-## Reference Docs
-
-- **A2UI (Google's Agent-to-User Interface protocol, v1.0)**: `docs/A2UI.md` — full official docs in one file (~15k lines). Read its "How to use this file" header and Contents first, then jump to the section you need; don't load it whole. For fresher copies, append `.md` to any a2ui.org page URL.
-
 ---
 
 ## gstack

@@ -1,14 +1,11 @@
-# AutoAccounts — Codex Context
+# Trivio PF — Agent Context
 
 ## Project Summary
 
-AutoAccounts is a SaaS accounting web app for non-accountants (freelancers, solopreneurs, small businesses). It provides double-entry bookkeeping behind a simple UI, AI-powered receipt/invoice extraction, bank reconciliation, AR/AP management, and financial reporting.
-
-## Key Documents
-
-- [Requirements](docs/REQUIREMENTS.md) — functional and non-functional requirements
-- [Architecture](docs/ARCHITECTURE.md) — tech stack, system design, domain model
-- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md) — sprint-by-sprint task list
+Trivio PF is the personal-finance-only edition of Trivio (forked from the full app). It has the
+Personal Finance module only: transactions + statement/SMS import, budgets, goals, recurring items,
+watchlists, pay-month cycles, insights and the tax report. Invoices, bills, the double-entry ledger,
+reconciliation, CRM, outreach and AI chat were removed.
 
 ## Tech Stack (quick reference)
 
@@ -18,34 +15,18 @@ AutoAccounts is a SaaS accounting web app for non-accountants (freelancers, solo
 - **Auth**: NextAuth.js v5
 - **UI**: Tailwind CSS + shadcn/ui
 - **Queue**: BullMQ + Redis
-- **AI**: Anthropic Codex API (Codex-sonnet-4-6) for document extraction
+- **AI**: Anthropic Claude API (claude-sonnet-4-6) for document extraction
 - **Storage**: AWS S3 (MinIO locally)
 - **Email**: Resend
 - **Payments**: Stripe
 - **Local dev**: Docker Compose
-- **Desktop**: Electron + electron-builder (macOS); wraps the Next.js app — see `desktop/`
-
-## Desktop (macOS)
-
-The web app is also shipped as a native macOS app (`desktop/`): an Electron
-shell that boots the app's own server inside a native window — UI and backend
-are unchanged. Run modes via `DESKTOP_MODE`: **dev** (loads `next dev`),
-**local** (boots the Next.js `standale` server from `desktop/dist-server`),
-**remote** (loads an already-hosted URL — thin client).
-
-The embedded server runs on a private loopback port via `ELECTRON_RUN_AS_NODE`
-(no separate `node` binary shipped) and loads credentials from
-`~/.trivio/.env` (copy `.env.example` there). Sign & notarize with `CSC_NAME`
-+ `APPLE_*` (entitlements are already wired for hardened runtime).
-Full details: [`desktop/README.md`](desktop/README.md).
 
 ## Critical Invariants
 
-- **Every transaction must be a balanced double-entry journal entry** — debits must equal credits. `AccountingService` must throw if they don't. Never bypass this.
 - **Monetary values always stored as `NUMERIC(19,4)`** — never use floats for money.
 - **Every DB row has `organisationId`** — all queries must be scoped to the authenticated user's organisation.
-- **AI extraction always requires user confirmation** — never auto-save extracted data.
-- **Void, don't delete** — posted transactions are voided (reversal journal), never hard-deleted.
+- **AI extraction (statement import) always requires user confirmation** — never auto-save extracted data.
+- **Import is reviewable** — imported rows land in a pending batch and are confirmed explicitly.
 
 ## Dev Commands
 
@@ -60,30 +41,45 @@ npm run dev
 npx prisma migrate dev
 
 # Tests
-npm run test          # Vitest unit/integration
-npm run test:e2e      # Playwright E2E
+npm run test          # Vitest unit
 ```
+
+## Distribution
+
+The product ships as a local macOS/Windows desktop app (Electron + embedded Postgres,
+see `desktop/`) — not a hosted web app. VPS/SaaS deployment infrastructure has been
+removed; see `git log` for that history if it's ever needed again.
+
+---
+
+## gstack
+
+Use the `/browse` skill from gstack for all web browsing. **Never use `mcp__claude-in-chrome__*` tools.**
+
+### First-time setup (run once per machine)
 
 ```bash
-# macOS desktop (Electron) — full details in desktop/README.md
-npm run dev:desktop           # native window + `next dev` (fast loop)
-npm run build:desktop         # next build + assemble + electron-builder -> release/*.dmg
+git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup
 ```
 
-## Current Sprint
+### Available gstack skills
 
-See [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Sprint 0 (scaffold) is next.
+`/office-hours`, `/plan-ceo-review`, `/plan-eng-review`, `/plan-design-review`, `/design-consultation`, `/design-shotgun`, `/design-html`, `/review`, `/ship`, `/land-and-deploy`, `/canary`, `/benchmark`, `/browse`, `/connect-chrome`, `/qa`, `/qa-only`, `/design-review`, `/setup-browser-cookies`, `/setup-deploy`, `/setup-gbrain`, `/retro`, `/investigate`, `/document-release`, `/document-generate`, `/codex`, `/cso`, `/autoplan`, `/plan-devex-review`, `/devex-review`, `/careful`, `/freeze`, `/guard`, `/unfreeze`, `/gstack-upgrade`, `/learn`
 
-## Agent skills
+## Skill routing
 
-### Issue tracker
+When the user's request matches an available skill, invoke it via the Skill tool. When in doubt, invoke the skill.
 
-GitHub issues in `Abubakarjutt/Trivio` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Five canonical roles, one label string each (defaults). See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `CONTEXT.md` + `docs/adr/` at the repo root (created lazily by /domain-modeling). See `docs/agents/domain.md`.
+Key routing rules:
+- Product ideas/brainstorming → invoke /office-hours
+- Strategy/scope → invoke /plan-ceo-review
+- Architecture → invoke /plan-eng-review
+- Design system/plan review → invoke /design-consultation or /plan-design-review
+- Full review pipeline → invoke /autoplan
+- Bugs/errors → invoke /investigate
+- QA/testing site behavior → invoke /qa or /qa-only
+- Code review/diff check → invoke /review
+- Visual polish → invoke /design-review
+- Ship/deploy/PR → invoke /ship or /land-and-deploy
+- Save progress → invoke /context-save
+- Resume context → invoke /context-restore

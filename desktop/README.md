@@ -267,7 +267,7 @@ differences:
 
 - **Targets:** `electron-builder --win` produces `Trivio-<ver>-win-x64.exe`
   (NSIS, per-user install, no UAC prompt) and a `…-portable.exe`. Both are x64
-  only — the embedded Postgres engine and the Ollama runtime are x64-only, and
+  only — the embedded Postgres engine is x64-only, and
   x64 binaries run under emulation on ARM64 Windows.
 - **Per-user install, data preserved on uninstall:** `nsis.perMachine: false`
   installs under `%LOCALAPPDATA%` (no admin rights) and
@@ -282,11 +282,6 @@ differences:
   location (`%APPDATA%\Trivio\database`). Prisma connects over **TCP** (Windows
   has no unix socket), so `renderServerArgs` omits `-k <socket>` on `win32` and
   the engine's DLLs are self-contained under `bin/`.
-- **Ollama auto-download:** first run fetches the **embeddable**
-   `ollama-windows-<arch>.zip` (not the installer) into the user data dir and
-  extracts it with the `tar` that ships with Windows 10+ — no admin, no
-   `%LOCALAPPDATA%\Programs\Ollama` install. The `.exe`/`.msi` installer path is
-  rejected with actionable guidance.
 - **Cross-build caveat:** running `build:desktop:win` on a **macOS** host fetches
   the macOS Prisma engine, not the win-x64 one — so the real Windows package is
   built natively on `windows-latest` in CI (which runs `npx prisma generate`
