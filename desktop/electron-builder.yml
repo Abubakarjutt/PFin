@@ -14,8 +14,8 @@
 # electron-builder consumes these automatically; without them the app is
 # ad-hoc signed and will show a Gatekeeper "unidentified developer" warning.
 
-appId: com.trivio.desk
-productName: Trivio
+appId: com.trivio.pf
+productName: Trivio PF
 copyright: Copyright © 2025 Trivio
 
 # Runs after electron-builder's own (attempted) macOS sign step, before the
@@ -38,13 +38,13 @@ afterPack: desktop/after-pack.mjs
 # The CLI flag short-circuits before that path. desktop-release.yml owns the actual
 # publish (gh release create/upload, with hand-written signed/unsigned notes).
 
-# Register the trivio:// deep-link scheme in the macOS app so the OS routes
-# trivio://... URLs (e.g. trivio://settings, trivio://update) to Trivio. main.ts
+# Register the trivio-pf:// deep-link scheme in the macOS app so the OS routes
+# trivio-pf://... URLs (e.g. trivio-pf://settings) to Trivio PF. main.ts
 # registers it as privileged and handles open-url / second-instance at runtime.
 protocols:
-  - name: Trivio
+  - name: Trivio PF
     schemes:
-      - trivio
+      - trivio-pf
 
 directories:
   output: release

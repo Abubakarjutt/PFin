@@ -280,7 +280,7 @@ async function run() {
   require(MAIN);
   ok(
     "protocol.registerSchemesAsPrivileged registered trivio scheme",
-    schemes && schemes[0].scheme === "trivio" && schemes[0].privileges.standard === true,
+    schemes && schemes[0].scheme === "trivio-pf" && schemes[0].privileges.standard === true,
     JSON.stringify(schemes && schemes[0])
   );
 
@@ -392,14 +392,14 @@ async function run() {
       /\/settings\/security$/.test(win.webContents.url),
       "url=" + win.webContents.url
     );
-    emitApp("open-url", { preventDefault() {} }, "trivio://settings/security");
+    emitApp("open-url", { preventDefault() {} }, "trivio-pf://settings/security");
     const dl1 = win.webContents.sent.filter((s) => s.channel === "deep-link").pop();
     ok(
       "open-url deep link parsed (path+empty query)",
       dl1 && dl1.payload.path === "/settings/security" && dl1.payload.query === "",
       JSON.stringify(dl1)
     );
-    emitApp("second-instance", {}, ["electron", "trivio://update?check=1"]);
+    emitApp("second-instance", {}, ["electron", "trivio-pf://update?check=1"]);
     const dl2 = win.webContents.sent.filter((s) => s.channel === "deep-link").pop();
     ok(
       "second-instance deep link parsed (path+query)",

@@ -52,7 +52,7 @@ import { isAllowedExternalUrl } from "./external-url";
 // before app.whenReady().
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: "trivio",
+    scheme: "trivio-pf",
     privileges: {
       standard: true,
       secure: true,
@@ -503,7 +503,7 @@ function chosenUrlForNav(): string {
 // on Windows/Linux it arrives in the second-instance argv. We forward it to the
 // live renderer on the `deep-link` channel; if no window is up yet (a cold-start
 // trivio:// launch) we queue it and flush once the window loads.
-const DEEP_LINK_SCHEME = "trivio";
+const DEEP_LINK_SCHEME = "trivio-pf";
 let pendingDeepLinkRaw: string | null = null;
 
 function parseDeepLink(raw: string): { path: string; query: string } {
