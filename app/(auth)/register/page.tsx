@@ -10,12 +10,12 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/lib/hooks/use-toast";
 import { trpc } from "@/lib/trpc/client";
 import { RestoreFromDriveLink } from "@/components/backup/restore-from-drive-link";
-import { Loader2, ArrowLeft, MailCheck } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 
 const METRICS = [
-  { value: "$47,293", label: "tracked by users today", delay: "0ms" },
-  { value: "94%", label: "of transactions auto-categorised", delay: "120ms" },
-  { value: "3.2 hrs", label: "saved per month on average", delay: "240ms" },
+  { value: "1 import", label: "turns a bank statement into categorised spending", delay: "0ms" },
+  { value: "Monthly", label: "budgets that follow your pay cycle", delay: "120ms" },
+  { value: "Local", label: "your data stays on your own machine", delay: "240ms" },
 ];
 
 function PasswordStrength({ password }: { password: string }) {
@@ -155,7 +155,7 @@ export default function RegisterPage() {
                 <em className="not-italic" style={{ color: "rgba(42,138,90,0.95)" }}>finally clear.</em>
               </h1>
               <p className="mt-5 text-white/45 text-base leading-relaxed max-w-xs">
-                Import bank statements, scan receipts, and let AI handle the categorization. Understand your money in minutes.
+                Import your bank statements and see where your money goes. Set budgets, track goals and stay ahead of recurring bills.
               </p>
             </div>
             <div className="space-y-4">
@@ -165,12 +165,6 @@ export default function RegisterPage() {
                   <span className="text-white/40 text-sm">{m.label}</span>
                 </div>
               ))}
-            </div>
-            <div className="rounded-2xl p-5" style={{ background: "rgba(255,255,255,0.04)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.07)" }}>
-              <p className="text-white/65 text-sm italic leading-relaxed">
-                &ldquo;I finally stopped dreading my monthly accounting. Trivio does in seconds what used to take me an entire afternoon.&rdquo;
-              </p>
-              <p className="mt-3 text-white/30 text-xs font-medium tracking-wide">— SARAH K. · INDEPENDENT CONSULTANT</p>
             </div>
           </div>
 
@@ -191,10 +185,6 @@ export default function RegisterPage() {
             <span className="font-semibold text-slate-800 text-sm">Trivio</span>
           </div>
           <div className="hidden lg:block" />
-          <Link href="https://trivio-ai.com" className="flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-700 transition-colors group">
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-            Back to trivio-ai.com
-          </Link>
         </div>
 
         <div className="flex flex-1 items-center justify-center px-8 py-12">

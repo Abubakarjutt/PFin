@@ -13,13 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, Building2, Globe, Sparkles, FileUp, ShieldCheck } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 
-const BUSINESS_TYPES = [
-  { value: "SOLE_TRADER", label: "Sole Trader / Freelancer" },
-  { value: "PARTNERSHIP", label: "Partnership" },
-  { value: "COMPANY", label: "Limited Company" },
-  { value: "OTHER", label: "Other" },
-];
-
 const MONTHS = [
   { value: "1", label: "January" }, { value: "2", label: "February" },
   { value: "3", label: "March" }, { value: "4", label: "April" },
@@ -232,36 +225,20 @@ export default function OnboardingPage() {
                   <Building2 className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <CardTitle>Business information</CardTitle>
-                  <CardDescription>Tell us a bit about your business</CardDescription>
+                  <CardTitle>Your profile</CardTitle>
+                  <CardDescription>Give your finances a name</CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="businessName">Business name</Label>
+                <Label htmlFor="businessName">Profile name</Label>
                 <Input
                   id="businessName"
-                  placeholder="e.g. Jane's Design Studio"
+                  placeholder="e.g. My Money"
                   value={step1Data.businessName}
                   onChange={(e) => setStep1Data((d) => ({ ...d, businessName: e.target.value }))}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="businessType">Business type</Label>
-                <Select
-                  value={step1Data.businessType}
-                  onValueChange={(v) => setStep1Data((d) => ({ ...d, businessType: v }))}
-                >
-                  <SelectTrigger id="businessType">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BUSINESS_TYPES.map((t) => (
-                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
               <Button
                 className="w-full"
@@ -372,7 +349,7 @@ export default function OnboardingPage() {
                   <div>
                     <p className="font-semibold text-sm">Explore with sample data</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      See the app with realistic invoices, bills, contacts, and journal entries.
+                      See the app with realistic transactions, budgets and goals.
                       Cleared automatically when you create your first real transaction.
                     </p>
                   </div>

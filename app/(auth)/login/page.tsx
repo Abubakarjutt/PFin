@@ -10,10 +10,10 @@ import { useToast } from "@/lib/hooks/use-toast";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 
 const FEATURES = [
-  "Import bank statements & receipts",
-  "AI-powered auto-categorisation",
-  "Live dashboard & cash flow",
-  "Ask your finances anything",
+  "Import bank statements & SMS alerts",
+  "Auto-categorise your spending",
+  "Budgets, goals & recurring bills",
+  "Income-tax report by jurisdiction",
 ];
 
 function LoginPageInner() {
@@ -120,10 +120,10 @@ function LoginPageInner() {
                 marginBottom: "1.5rem",
               }}
             >
-              Books balanced.
+              Know where
               <br />
               <span style={{ color: "rgba(147,196,174,0.6)", fontStyle: "normal", fontWeight: 300 }}>
-                Mind cleared.
+                it all goes.
               </span>
             </h1>
 
@@ -177,13 +177,6 @@ function LoginPageInner() {
             <span className="text-sm font-medium" style={{ color: "#1A6644" }}>Trivio</span>
           </div>
           <div className="hidden lg:block" />
-          <Link
-            href="https://trivio-ai.com"
-            className="text-xs text-muted-foreground/40 hover:text-muted-foreground/70 transition-colors"
-            style={{ letterSpacing: "0.02em" }}
-          >
-            trivio-ai.com ↗
-          </Link>
         </div>
 
         {/* Form area */}
