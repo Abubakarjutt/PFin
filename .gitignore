@@ -1,0 +1,77 @@
+# dependencies
+node_modules
+.pnp
+.pnp.js
+
+# testing
+/coverage
+/playwright-report
+/test-results
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env
+.env.*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# prisma
+prisma/*.db
+prisma/*.db-journal
+storage/
+.gstack/
+
+# desktop (Electron) build artifacts — large & reproducible
+/desktop/dist/
+/desktop/dist-server/
+/release/
+/desktop/build/icon-1024.png
+/desktop/build/*.log
+
+# graphify skill output (generated, not source)
+/graphify-out/
+
+# embedded PostgreSQL engine — fetched, platform-specific binary (large).
+# Produced by `npm run fetch:pg` (see desktop/embedded/fetch-postgres.mjs);
+# the source tooling stays tracked, only the binary is ignored.
+/desktop/embedded/bin/
+/desktop/embedded/lib/
+/desktop/embedded/share/
+/desktop/embedded/VERSION
+/desktop/embedded/MANIFEST.json
+/desktop/embedded/.dl/
+# Produced by `npm run fetch:whisper`; speech models downloaded in dev.
+/desktop/whisper/
+/.whisper/
+
+# agent/dev scratch (machine-local, not for public repo)
+.superpowers/
+.serena/
+# ignore all local Claude Code tooling/config (settings, launch, worktrees).
+# A stray .claude/worktrees/* gitlink with no .gitmodules broke `npm version`/git in CI.
+.claude/
+.rewire/ │
+graft/ │
+.rewire/
+graft/

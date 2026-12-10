@@ -1,0 +1,441 @@
+name: Desktop release
+
+# Build, sign (when credentials are present), and publish the desktop app on a
+# version tag, or on a manual "Run workflow" (which builds + uploads CI artifacts
+# but does NOT create a public release).
+#
+# ── macOS (desktop-macos) ──────────────────────────────────────────────────────
+# Produces a native .dmg + .zip for Apple Silicon. If the Apple Developer ID +
+# notary secrets are present, the build is signed, notarized and stapled (a
+# Gatekeeper-clean .dmg). If they are ABSENT, the build still succeeds as an
+# UNSIGNED ad-hoc-signed .dmg so an artifact always ships — with a clear log
+# warning that macOS will warn on other machines until it is signed.
+#
+# ── Windows (desktop-windows) ──────────────────────────────────────────────────
+# A native Windows installer (NSIS setup.exe) + a no-install portable .exe, x64,
+# with the EMBEDDED PostgreSQL engine. The EDB Windows engine can only be
+# fetched/verified on a Windows runner, so this job runs natively on
+# windows-latest and needs the macOS job first (it creates the GitHub Release,
+# which this job then appends its .exe artifacts to).
+#
+# Signing is OPTIONAL on both platforms: an unsigned build runs but shows an OS
+# warning (macOS Gatekeeper / Windows SmartScreen "Run anyway").
+#
+# Required repo secrets (Settings -> Secrets and variables -> Actions) for a
+# SIGNED, distribution-quality build (all optional — an unsigned build still ships):
+#   CSC_LINK                     base64-encoded "Developer ID Application" .p12 (macOS)
+#   CSC_KEY_PASSWORD             password for that .p12
+#   APPLE_ID                     Apple Developer account email (notarytool)
+#   APPLE_APP_SPECIFIC_PASSWORD  app-specific password for the notary
+#   APPLE_TEAM_ID                10-char Apple team id (e.g. R3B5NU8CVN)
+#   WIN_CSC_LINK                 base64-encoded Windows Authenticode .pfx
+#   WIN_CSC_KEY_PASSWORD         password for that .pfx
+#
+# The macOS CSC_LINK MUST be a "Developer ID Application" identity -- NOT an
+# "Apple Development" cert. Only the former yields a .dmg Gatekeeper will open
+# on other machines. desktop/preflight.mjs (run by build:desktop:ship when
+# signing is detected) hard-fails on a Development cert or missing notary creds.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# GITHUB_TOKEN needs to create the release.
+permissions:
+  contents: write
+
+jobs:
+  # ── Tests ────────────────────────────────────────────────────────────────────
+  # Nothing ships unless the unit suite and the QA suite (every tRPC procedure
+  # plus the AI chat's approve-before-save flow, against a real Postgres) pass.
+  # The live-model eval (npm run test:ai) needs a local Ollama and stays manual.
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: trivio
+          POSTGRES_PASSWORD: trivio
+          POSTGRES_DB: trivio_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trivio"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway database: the QA setup resets it before the run.
+      QA_DATABASE_URL: postgresql://trivio:trivio@localhost:5432/trivio_qa
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: QA suite
+        run: npm run test:qa
+
+  desktop-macos:
+    needs: [tests]
+    # arm64 runner -- matches the app's current arm64-only target. A universal /
+    # x64 target is intentionally NOT built here: it requires the x64 Postgres
+    # engine to be embedded too (fetch:pg lays down one arch), which this arm64
+    # runner cannot verify. See desktop/electron-builder.yml.
+    runs-on: macos-15
+
+    env:
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      TRIVIO_GOOGLE_CLIENT_ID: ${{ secrets.TRIVIO_GOOGLE_CLIENT_ID }}
+      TRIVIO_GOOGLE_CLIENT_SECRET: ${{ secrets.TRIVIO_GOOGLE_CLIENT_SECRET }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      # Embedded Postgres engine source. On this macos-15 runner `auto` probes
+      # env/local/brew and Homebrew's postgresql@16 keg is reliable, so we let it
+      # fall through to brew; edb (a network download) is only the last resort.
+      TRIVIO_PG_SOURCE: auto
+      # The voice engine must ship with its Metal (GPU) shaders precompiled;
+      # fetch-whisper.mjs fails instead of falling back to a slower build.
+      TRIVIO_WHISPER_GPU: required
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Precompiling the voice engine's GPU shaders needs Xcode's Metal
+      # compiler; newer Xcodes ship it as a separate download.
+      - name: Metal compiler
+        run: xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      # The server tree is built from the Next.js standalone output, which needs
+      # the generated Prisma client. The arm64 engine matches this runner.
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # electron-updater keys latest-mac.yml off the app's internal version, so a
+      # `v1.2.3` tag must produce 1.2.3 artifacts. On a tag push we sync the
+      # version (NO git tag/commit); on manual dispatch we keep it as-is.
+      #
+      # `npm pkg set` (pure JSON edit of package.json) is used INSTEAD OF
+      # `npm version` on purpose: `npm version` shells out to `git`, which is
+      # fragile under a shallow `actions/checkout` and any stray worktree state.
+      - name: Align package.json version with the release tag
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+            echo "Syncing package.json version to $ver (tag $GITHUB_REF_NAME)"
+            npm pkg set version="$ver"
+            # electron-builder resolves ${version} (artifact filenames, latest-mac.yml)
+            # from desktop/package.json (directories.app: desktop in electron-builder.yml),
+            # NOT the root package.json -- both must be synced or the shipped .dmg name
+            # and electron-updater's update feed stay pinned to whatever desktop/package.json
+            # last had, regardless of the tag.
+            npm pkg set version="$ver" --prefix desktop
+          else
+            echo "Manual dispatch -- keeping package.json version as-is."
+          fi
+
+      # Decide signed vs unsigned up front so the build + verify + notes stay honest.
+      - name: Detect signing & notarization credentials
+        id: signing
+        run: |
+          has_cert="${CSC_LINK:-}${CSC_NAME:-}"
+          has_notary="${APPLE_ID:-}${APPLE_APP_SPECIFIC_PASSWORD:-}${NOTARY_PROFILE:-}"
+          if [ -n "$has_cert" ] && [ -n "$has_notary" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Developer ID + notary credentials detected -- building signed & notarized."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            missing=""
+            [ -z "$has_cert" ]   && missing="${missing} a Developer ID cert (CSC_LINK + CSC_KEY_PASSWORD)"
+            [ -z "$has_notary" ] && missing="${missing} notary credentials (APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD, or NOTARY_PROFILE)"
+            echo "No signing credentials (missing:${missing}). The macOS build will be UNSIGNED (ad-hoc)."
+            echo "Set those repo secrets to ship a Gatekeeper-clean .dmg that opens on other Macs."
+          fi
+
+      # SHIP=1 makes preflight hard-fail without a Developer ID identity + Apple
+      # notary creds; when signing is detected we ship the strict path, otherwise
+      # we produce an UNSIGNED build (preflight only warns) so an artifact always
+      # ships. electron-builder signs + auto-notarizes + staples when creds exist.
+      - name: Build (signed & notarized, or unsigned if no credentials)
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            echo "Building SIGNED & notarized."
+            npm run build:desktop:ship
+          else
+            echo "Building UNSIGNED (ad-hoc signed -- Gatekeeper will warn on other Macs)."
+            # An absent secret still sets CSC_LINK/CSC_KEY_PASSWORD to an EMPTY
+            # STRING at the job-env level (GitHub Actions has no "unset" for a
+            # missing secret). electron-builder treats a non-null CSC_LINK="" as
+            # "identity provided" and tries to resolve it as a file path, which
+            # resolves to the checkout dir itself and hard-fails ("not a file")
+            # instead of falling back to ad-hoc signing. Unset them for real here.
+            unset CSC_LINK CSC_KEY_PASSWORD CSC_NAME
+            npm run build:desktop
+          fi
+
+      # electron-builder already notarized during the signed build; this makes the
+      # notarization explicit + inspectable in the log and guarantees a ticket.
+      - name: Explicit notarize (belt-and-suspenders)
+        if: steps.signing.outputs.signed == 'true'
+        run: npm run notarize
+
+      # Hard gates only when we actually signed (an ad-hoc/unsigned build would
+      # legitimately fail codesign --verify --strict, so don't gate on it).
+      - name: Verify signature & notarization
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          app="release/mac-arm64/Trivio.app"
+          dmg="$(ls release/*.dmg | head -1)"
+          echo "=== codesign --verify --deep --strict ==="
+          codesign --verify --deep --strict --verbose=2 "$app"
+          echo "=== xcrun stapler validate (app) ==="
+          xcrun stapler validate "$app"
+          echo "=== xcrun stapler validate (dmg) ==="
+          xcrun stapler validate "$dmg"
+          echo "=== spctl -a (informational) ==="
+          spctl -a -t exec -vv "$app" || true
+
+      # Retains the artifacts even if the release step is skipped.
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivio-macos-${{ github.ref_name }}
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.blockmap
+            release/latest-mac.yml
+          if-no-files-found: error
+
+      # electron-updater needs a NON-draft release carrying latest-mac.yml +
+      # .blockmap + .zip. Re-runs use --clobber. Manual dispatch skips the
+      # publish (nothing to tag against yet). The notes are HONEST about signing.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"
+            # A prerelease tag (e.g. v1.0.0-rc.1) must be published as prerelease.
+            prerelease_flag=""
+            case "$tag" in
+              *-rc*|*-alpha*|*-beta*|*rc.*|*alpha.*|*beta.*) prerelease_flag="--prerelease" ;;
+            esac
+            if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+              notes="Trivio desktop -- macOS (arm64), SIGNED & notarized. Open the .dmg, drag Trivio.app to Applications, and you are ready to go. Update feed: https://github.com/${{ github.repository }}/releases/latest"
+            else
+              notes="Trivio desktop -- macOS (arm64), UNSIGNED (ad-hoc). Open the .dmg, drag Trivio.app to Applications. If macOS blocks it, right-click the app -> Open (or 'xattr -d com.apple.quarantine Trivio.app'). Set the Apple Developer ID + notary repo secrets for a Gatekeeper-clean build. Update feed: https://github.com/${{ github.repository }}/releases/latest"
+            fi
+            echo "Publishing GitHub Release $tag ${prerelease_flag:+(prerelease)}"
+            # --clobber is a `gh release upload` flag, not `gh release create` --
+            # passing it here is a hard CLI error. Re-runs of the same tag need
+            # idempotent replace semantics, so delete any existing release first
+            # (this only removes the release object, not the git tag) then create
+            # fresh -- matches the "re-runs use --clobber" intent without the
+            # invalid flag.
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists -- deleting before re-creating."
+              gh release delete "$tag" --yes
+            fi
+            gh release create "$tag" \
+              release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml \
+              --title "Trivio $tag" \
+              --notes "$notes" \
+              $prerelease_flag
+          else
+            echo "Manual dispatch -- skipping release publish (push a v* tag to publish)."
+          fi
+
+  # ── Windows ──────────────────────────────────────────────────────────────────
+  # Native Windows build (NSIS setup.exe + portable.exe, x64) with the EMBEDDED
+  # PostgreSQL engine. Runs natively on windows-latest; needs the macOS job first
+  # so the GitHub Release already exists, then APPENDS the Windows artifacts with
+  # `gh release upload` (never clobbering the .dmg/.zip the macOS job added).
+  #
+  # Signing is optional: set WIN_CSC_LINK (base64 .pfx) + WIN_CSC_KEY_PASSWORD and
+  # the .exe/.nsis are Authenticode-signed. Without them the build is unsigned and
+  # Windows SmartScreen shows a "protected your PC" warning until the user clicks
+  # "Run anyway". desktop/preflight.mjs reports this.
+  desktop-windows:
+    needs: [desktop-macos]
+    runs-on: windows-latest
+
+    env:
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      TRIVIO_GOOGLE_CLIENT_ID: ${{ secrets.TRIVIO_GOOGLE_CLIENT_ID }}
+      TRIVIO_GOOGLE_CLIENT_SECRET: ${{ secrets.TRIVIO_GOOGLE_CLIENT_SECRET }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      # electron-builder reads CSC_LINK / CSC_KEY_PASSWORD for Authenticode.
+      CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      # get.enterprisedb.com now hard-blocks direct binary downloads (blanket
+      # 403 AccessDenied on every current version, from any client -- an
+      # EDB-side policy change, not a URL-shape mismatch: see
+      # github.com/EnterpriseDB/edb-installers/issues/321). Forcing
+      # TRIVIO_PG_SOURCE=edb therefore always fails. windows-latest ships a
+      # pre-installed PostgreSQL (currently 14.x under
+      # C:\Program Files\PostgreSQL\<ver>, PGBIN env var already set by the
+      # runner image) -- point TRIVIO_PG_BIN at it and use auto so fetch:pg's
+      # env -> local -> brew -> edb chain picks it up directly, with edb kept
+      # only as a last-resort fallback if a future runner image drops it.
+      # TRIVIO_PG_BIN is resolved from $PGBIN in the build step below (a
+      # GitHub Actions `env:` block can't see runner-image OS env vars, only
+      # ones set via workflow `env:`/$GITHUB_ENV -- so it must be read in bash).
+      TRIVIO_PG_SOURCE: auto
+      # The voice engine must ship with Vulkan (GPU) support plus its CPU
+      # fallback; fetch-whisper.mjs fails instead of building CPU-only.
+      TRIVIO_WHISPER_GPU: required
+      VULKAN_VERSION: 1.4.313.2
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Headers + shader compiler for the voice engine's Vulkan (GPU) build.
+      # Users need no SDK: their GPU driver provides Vulkan.
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          curl.exe -fsSL -o "$env:RUNNER_TEMP\vulkan-sdk.exe" "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          & "$env:RUNNER_TEMP\vulkan-sdk.exe" --accept-licenses --default-answer --confirm-command install | Out-Host
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$env:VULKAN_VERSION\bin"
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # Same pure-JSON version sync as the macOS job (no git dependency).
+      - name: Align package.json version with the release tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+            echo "Syncing package.json version to $ver (tag $GITHUB_REF_NAME)"
+            npm pkg set version="$ver"
+            # electron-builder resolves ${version} from desktop/package.json
+            # (directories.app: desktop) -- see the macOS job for why both matter.
+            npm pkg set version="$ver" --prefix desktop
+          else
+            echo "Manual dispatch -- keeping package.json version as-is."
+          fi
+
+      # Decide signed vs unsigned up front.
+      - name: Detect Windows signing credential
+        id: wsign
+        shell: bash
+        run: |
+          if [ -n "${WIN_CSC_LINK:-}" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Windows Authenticode certificate detected -- signing the .exe/.nsis."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No WIN_CSC_LINK -- the .exe will be UNSIGNED (Windows SmartScreen shows 'Run anyway' until signed)."
+            echo "Set the WIN_CSC_LINK (base64 .pfx) + WIN_CSC_KEY_PASSWORD secrets for a signed build."
+          fi
+
+      # build:desktop:win fetches the EDB Windows engine, runs preflight, builds
+      # the shell + server, generates the .ico, and runs electron-builder --win
+      # (NSIS + portable). When signed we use the SHIP path (preflight hard-fails
+      # without a cert, so an unsigned build never ships by mistake); otherwise we
+      # produce an UNSIGNED build so an artifact always ships.
+      - name: Build Windows (NSIS + portable, embedded Postgres)
+        shell: bash
+        run: |
+          # windows-latest ships a pre-installed PostgreSQL (image docs: currently
+          # 14.x under "C:\Program Files\PostgreSQL\<ver>", with $PGBIN already set
+          # by the runner image). Point fetch:pg's 'env' source at it directly so
+          # the (now permanently 403'ing) EDB download is never the only option --
+          # see the TRIVIO_PG_SOURCE comment above for the root cause.
+          if [ -n "${PGBIN:-}" ]; then
+            export TRIVIO_PG_BIN="$PGBIN"
+          else
+            export TRIVIO_PG_BIN='C:\Program Files\PostgreSQL\14\bin'
+          fi
+          echo "TRIVIO_PG_BIN=$TRIVIO_PG_BIN"
+          if [ "${{ steps.wsign.outputs.signed }}" = "true" ]; then
+            echo "Building SIGNED Windows app."
+            npm run build:desktop:win:ship
+          else
+            echo "Building UNSIGNED Windows app (SmartScreen 'Run anyway' until signed)."
+            # Same empty-secret gotcha as the macOS job: an absent WIN_CSC_LINK
+            # secret still sets CSC_LINK/CSC_KEY_PASSWORD to "" (not unset) at
+            # the job-env level, which electron-builder treats as a provided
+            # (but unresolvable) identity path instead of "no signing". Unset
+            # them for real before the unsigned build.
+            unset CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD
+            npm run build:desktop:win
+          fi
+
+      - name: List build output
+        shell: bash
+        run: ls -la release/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivio-windows-${{ github.ref_name }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"
+            # A prerelease tag (e.g. v1.0.0-rc.1) must be published as prerelease.
+            prerelease_flag=""
+            case "$tag" in
+              *-rc*|*-alpha*|*-beta*|*rc.*|*alpha.*|*beta.*) prerelease_flag="--prerelease" ;;
+            esac
+            # The macOS job created the release; append the Windows artifacts
+            # (upload --clobber only touches same-named files, so the .dmg/.zip stay).
+            echo "Uploading Windows artifacts to GitHub Release $tag ${prerelease_flag:+(prerelease)}"
+            gh release upload "$tag" \
+              release/*.exe release/*.blockmap release/latest.yml \
+              --clobber \
+              $prerelease_flag
+          else
+            echo "Manual dispatch -- skipping release publish (push a v* tag to publish)."
+          fi

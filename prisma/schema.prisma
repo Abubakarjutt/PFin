@@ -1,0 +1,517 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum BusinessType {
+  SOLE_TRADER
+  PARTNERSHIP
+  COMPANY
+  OTHER
+}
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum UserRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  VOID
+  DELETE
+  EXPORT
+  LOGIN
+  LOGOUT
+}
+
+enum OnboardingStep {
+  BUSINESS_INFO
+  CURRENCY_TAX
+  COMPLETE
+}
+
+// Plan is the LemonSqueezy-authoritative plan field. SubscriptionTier is the
+// existing Stripe billing field. Both coexist during the billing migration period.
+enum Plan {
+  FREE
+  PRO
+}
+
+enum LsSubscriptionStatus {
+  active
+  cancelled
+  past_due
+  expired
+  paused
+}
+
+// ─── Organisation & Users ─────────────────────────────────────────────────────
+
+model Organisation {
+  id                   String                @id @default(cuid())
+  name                 String
+  businessType         BusinessType          @default(SOLE_TRADER)
+  currency             String                @default("USD") // ISO 4217
+  fiscalYearStartMonth Int                   @default(1) // 1 = January
+  subscriptionTier     SubscriptionTier      @default(FREE)
+  stripeCustomerId     String?               @unique
+  stripeSubscriptionId String?               @unique
+  onboardingStep       OnboardingStep        @default(BUSINESS_INFO)
+  onboardingComplete   Boolean               @default(false)
+  hasSampleData        Boolean               @default(false)
+  counterpartySecret   String?
+  categoryRules        CategoryRule[]
+  plan                 Plan                  @default(FREE)
+  lsCustomerId         String?
+  lsSubscriptionId     String?               @unique
+  lsSubscriptionStatus LsSubscriptionStatus?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  taxJurisdiction String?
+
+  users                  User[]
+  auditLogs              AuditLog[]
+  usageRecords           UsageRecord[]
+  budgets                Budget[]
+  goals                  Goal[]
+  recurringItems         RecurringItem[]
+  watchlists             Watchlist[]
+  statementImportBatches StatementImportBatch[]
+  statementTransactions  StatementTransaction[]
+  smsSource              SmsSource?
+  smsImportItems         SmsImportItem[]
+  pfCycles               PfCycle[]
+
+  @@index([lsCustomerId])
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String?
+  image             String?
+  hashedPassword    String?
+  emailVerified     DateTime?
+  role              UserRole  @default(OWNER)
+  gdprConsentAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  organisationId String?
+  organisation   Organisation? @relation(fields: [organisationId], references: [id])
+
+  accounts  Account[]  @relation("AuthAccounts")
+  sessions  Session[]
+  auditLogs AuditLog[]
+
+  @@index([organisationId])
+}
+
+// NextAuth.js v5 required tables
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation("AuthAccounts", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Chart of Accounts ───────────────────────────────────────────────────────
+
+// ─── Journal ──────────────────────────────────────────────────────────────────
+
+// ─── Bills (AP) ───────────────────────────────────────────────────────────────
+
+// ─── Bank ─────────────────────────────────────────────────────────────────────
+
+// ─── Audit Log ────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id             String        @id @default(cuid())
+  organisationId String?
+  organisation   Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  action         AuditAction
+  entityType     String
+  entityId       String
+  before         Json?
+  after          Json?
+  createdAt      DateTime      @default(now())
+
+  @@index([organisationId, entityType, entityId])
+}
+
+// A data-changing action the AI chat proposed. Nothing is written until the
+// user approves it (CLAUDE.md: AI output always needs user confirmation).
+// ─── Personal Finance (EasyFinance module) ────────────────────────────────────
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum RecurringFrequency {
+  DAILY
+  WEEKLY
+  FORTNIGHTLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum RecurringType {
+  INCOME
+  EXPENSE
+}
+
+model Budget {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  category       String
+  limitAmount    Decimal      @db.Decimal(19, 4)
+  period         BudgetPeriod @default(MONTHLY)
+  isArchived     Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organisationId])
+}
+
+model Goal {
+  id             String                 @id @default(cuid())
+  organisationId String
+  organisation   Organisation           @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  targetAmount   Decimal                @db.Decimal(19, 4)
+  currentAmount  Decimal                @default(0) @db.Decimal(19, 4)
+  targetDate     DateTime?              @db.Date
+  status         GoalStatus             @default(ACTIVE)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  transactions   StatementTransaction[]
+
+  @@index([organisationId])
+}
+
+model RecurringItem {
+  id             String             @id @default(cuid())
+  organisationId String
+  organisation   Organisation       @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  amount         Decimal            @db.Decimal(19, 4)
+  type           RecurringType
+  frequency      RecurringFrequency @default(MONTHLY)
+  category       String?
+  nextDueDate    DateTime           @db.Date
+  isActive       Boolean            @default(true)
+  lastPaidAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([organisationId])
+}
+
+model Watchlist {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  category       String
+  threshold      Decimal      @db.Decimal(19, 4)
+  period         BudgetPeriod @default(MONTHLY)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organisationId])
+}
+
+// ─── Statement Import ─────────────────────────────────────────────────────────
+
+enum StatementFileType {
+  PDF
+  CSV
+  IMAGE
+  EMAIL
+  SMS
+  MANUAL
+}
+
+enum StatementImportStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum StatementTransactionType {
+  DEBIT
+  CREDIT
+}
+
+/// A Personal Finance "month" — the user's pay cycle. It runs from startDate
+/// until the user closes it (endDate null = the open, current month); closing
+/// starts the next one the following day. Transactions belong to a cycle by
+/// date, so imports and back-dated entries land in the right one.
+model PfCycle {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  startDate      DateTime     @db.Date
+  endDate        DateTime?    @db.Date
+  closedAt       DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([organisationId, startDate])
+}
+
+model StatementImportBatch {
+  id                    String                @id @default(cuid())
+  organisationId        String
+  organisation          Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  filename              String
+  fileType              StatementFileType
+  status                StatementImportStatus @default(PENDING)
+  transactionCount      Int                   @default(0)
+  errorMessage          String?
+  pendingDuplicatesJson Json?
+  createdAt             DateTime              @default(now())
+
+  transactions   StatementTransaction[]
+  smsImportItems SmsImportItem[]
+
+  @@index([organisationId])
+}
+
+model StatementTransaction {
+  id             String               @id @default(cuid())
+  organisationId String
+  organisation   Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  importBatchId  String
+  importBatch    StatementImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  date         DateTime                 @db.Date
+  description  String
+  merchantName String
+  amount       Decimal                  @db.Decimal(19, 4)
+  type         StatementTransactionType
+
+  category String
+  mccCode  String
+  mccLabel String
+
+  isExcluded    Boolean           @default(false)
+  isSampleData  Boolean           @default(false)
+  /// Imported with an ambiguous category (transfer/other/no AI); the user is asked.
+  needsCategory Boolean           @default(false)
+  /// What "Always use…" applies to (see CategoryRule). Null for manual/old rows.
+  ruleKind      CategoryRuleKind?
+  ruleMatchKey  String?
+  ruleLabel     String?
+  /// The savings goal this transaction paid into (its amount is in the goal's
+  /// currentAmount; deleting the transaction takes it back off).
+  goalId        String?
+  goal          Goal?             @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([organisationId])
+  @@index([importBatchId])
+  @@index([goalId])
+  @@index([organisationId, date])
+  @@index([organisationId, category])
+  @@index([organisationId, needsCategory])
+}
+
+// ─── SMS Import ───────────────────────────────────────────────────────────────
+
+enum SmsSourceStatus {
+  ACTIVE
+  NO_ACCESS
+  ERROR
+}
+
+enum SmsImportStatus {
+  PENDING_REVIEW
+  APPROVED
+  DISMISSED
+  FAILED
+  NO_TRANSACTION
+}
+
+/// Reads bank SMS from the Mac's Messages database (macOS only).
+model SmsSource {
+  id             String          @id @default(cuid())
+  organisationId String          @unique
+  organisation   Organisation    @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  enabled        Boolean         @default(true)
+  /// Bank sender ids as the user typed them; matched after normalising.
+  senderIds      String[]
+  /// Highest chat.db message.ROWID processed; null = never synced (7-day look-back).
+  lastRowId      BigInt?
+  lastSyncedAt   DateTime?
+  status         SmsSourceStatus @default(ACTIVE)
+  lastError      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  items SmsImportItem[]
+}
+
+/// One bank SMS waiting for (or past) review. Never a transaction by itself.
+model SmsImportItem {
+  id                   String                @id @default(cuid())
+  organisationId       String
+  organisation         Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  sourceId             String
+  source               SmsSource             @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  messageGuid          String
+  sender               String
+  receivedAt           DateTime
+  /// SMS body after PII redaction.
+  text                 String
+  /// ParsedSmsTransaction[] (server/services/sms/sms-import.service.ts)
+  parsedJson           Json
+  status               SmsImportStatus       @default(PENDING_REVIEW)
+  errorMessage         String?
+  /// Set when the user closes this SMS's in-app notification (its × button).
+  notificationClosedAt DateTime?
+  importBatchId        String?
+  importBatch          StatementImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  @@unique([organisationId, messageGuid])
+  @@index([organisationId, status])
+}
+
+// ─── Category rules ───────────────────────────────────────────────────────────
+
+enum CategoryRuleKind {
+  COUNTERPARTY
+  MERCHANT
+}
+
+/// "Always use <category>" for a counterparty token hash or a normalised merchant name.
+model CategoryRule {
+  id             String           @id @default(cuid())
+  organisationId String
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  kind           CategoryRuleKind
+  matchKey       String
+  label          String
+  category       String
+  timesApplied   Int              @default(0)
+  lastAppliedAt  DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([organisationId, kind, matchKey])
+  @@index([organisationId])
+}
+
+// Append-only. meta never holds personal data: it survives prospect deletion.
+// ─── Usage Tracking ───────────────────────────────────────────────────────────
+
+model UsageRecord {
+  id                String       @id @default(cuid())
+  organisationId    String
+  organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  month             String // "2026-05" format
+  transactionCount  Int          @default(0)
+  aiExtractionCount Int          @default(0)
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([organisationId, month])
+}
+
+// ─── Webhook Idempotency ──────────────────────────────────────────────────────
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String
+  status      String    @default("PROCESSING")
+  error       String?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([provider, eventId])
+  @@index([provider, status])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique @default(cuid())
+  expires   DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique @default(cuid())
+  expires   DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
