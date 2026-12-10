@@ -13,7 +13,7 @@ export class LlmError extends Error {
 }
 
 export interface Llm {
-  generateJson<T>(schema: z.ZodType<T>, prompt: Prompt, opts?: { creative?: boolean }): Promise<T>;
+  generateJson<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, prompt: Prompt, opts?: { creative?: boolean }): Promise<T>;
 }
 
 const TIMEOUT_MS = 300_000;
@@ -154,7 +154,7 @@ export function createLlm(
     resolveProvider(env) === "ollama" ? ollamaRaw(env, fetchImpl) : geminiRaw(env, fetchImpl);
   return {
     async generateJson<T>(
-      schema: z.ZodType<T>,
+      schema: z.ZodType<T, z.ZodTypeDef, unknown>,
       prompt: Prompt,
       opts: { creative?: boolean } = {}
     ): Promise<T> {

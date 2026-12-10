@@ -1,0 +1,393 @@
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import type { BudgetPlan, BudgetPlanLine, Prisma, PrismaClient } from "@prisma/client";
+import { createTRPCRouter, orgProcedure } from "@/server/trpc";
+import {
+  getLlm,
+  loadPlanContext,
+  proposePlan,
+  reviewMonth,
+  LlmError,
+} from "@/server/services/budget-ai.service";
+import {
+  monthlyEquivalent,
+  spendingSignals,
+  trackPlan,
+  TIERS,
+  type PlanInput,
+  type Review,
+  type SpendRow,
+} from "@/server/services/budget-plan.service";
+import { dateOf, dayOf, loadCycles, localToday } from "@/server/services/pf-cycle.service";
+import { ownPfCategories } from "@/server/services/pf-categories.service";
+
+type Db = PrismaClient | Prisma.TransactionClient;
+type PlanWithLines = BudgetPlan & { lines: BudgetPlanLine[] };
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const money = z.number().min(0).max(1_000_000_000);
+const lineInput = z.object({
+  category: z.string().trim().min(1).max(60),
+  limit: money,
+  tier: z.enum(TIERS),
+  rationale: z.string().max(300).nullish(),
+  maxPerWeek: z.number().int().min(0).max(50).nullish(),
+});
+
+const dto = (p: PlanWithLines) => ({
+  id: p.id,
+  status: p.status,
+  source: p.source,
+  periodStart: dayOf(p.periodStart),
+  expectedDays: p.expectedDays,
+  instructions: p.instructions,
+  expectedIncome: Number(p.expectedIncome),
+  savingsTarget: Number(p.savingsTarget),
+  summary: p.summary,
+  lines: [...p.lines]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((l) => ({
+      id: l.id,
+      category: l.category,
+      limit: Number(l.limitAmount),
+      tier: l.tier,
+      rationale: l.rationale,
+      maxPerWeek: l.maxPerWeek,
+    })),
+});
+type PlanDto = ReturnType<typeof dto>;
+
+const toInput = (p: PlanDto): PlanInput => ({
+  periodStart: p.periodStart,
+  expectedDays: p.expectedDays,
+  expectedIncome: p.expectedIncome,
+  savingsTarget: p.savingsTarget,
+  lines: p.lines.map((l) => ({ category: l.category, limit: l.limit, tier: l.tier, rationale: l.rationale, maxPerWeek: l.maxPerWeek })),
+});
+
+const linesCreate = (lines: z.infer<typeof lineInput>[]) =>
+  lines.map((l, i) => ({
+    category: l.category,
+    limitAmount: l.limit,
+    tier: l.tier,
+    rationale: l.rationale ?? null,
+    maxPerWeek: l.maxPerWeek ?? null,
+    sortOrder: i,
+  }));
+
+async function openPeriodStart(db: Db, organisationId: string): Promise<string> {
+  const cycles = await loadCycles(db as PrismaClient, organisationId, localToday());
+  return dayOf(cycles[cycles.length - 1].startDate);
+}
+
+async function loadPlan(db: Db, organisationId: string, where: Prisma.BudgetPlanWhereInput): Promise<PlanDto | null> {
+  const p = await db.budgetPlan.findFirst({
+    where: { organisationId, ...where },
+    include: { lines: true },
+    orderBy: { createdAt: "desc" },
+  });
+  return p ? dto(p) : null;
+}
+
+/** Debits since the plan's month began, as plain rows. */
+async function spendRows(db: Db, organisationId: string, from: string): Promise<{ rows: SpendRow[]; incomeSoFar: number }> {
+  const txns = await db.statementTransaction.findMany({
+    where: { organisationId, isExcluded: false, date: { gte: dateOf(from) } },
+    select: { date: true, type: true, amount: true, category: true, merchantName: true },
+  });
+  let incomeSoFar = 0;
+  const rows: SpendRow[] = [];
+  for (const t of txns) {
+    const amount = Number(t.amount);
+    if (t.type === "CREDIT") incomeSoFar += amount;
+    else rows.push({ date: dayOf(t.date), merchant: t.merchantName, category: t.category, amount });
+  }
+  return { rows, incomeSoFar };
+}
+
+function aiError(e: unknown): never {
+  if (e instanceof LlmError) throw new TRPCError({ code: "PRECONDITION_FAILED", message: e.message });
+  throw e;
+}
+
+export const budgetPlansRouter = createTRPCRouter({
+  /** Everything the Budget page shows: the live plan with tracking, any draft, and a cached review. */
+  current: orgProcedure.query(async ({ ctx }) => {
+    const today = localToday();
+    const [org, openStart, active, draft, legacyCount] = await Promise.all([
+      ctx.db.organisation.findUniqueOrThrow({ where: { id: ctx.organisationId }, select: { currency: true } }),
+      openPeriodStart(ctx.db, ctx.organisationId),
+      loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" }),
+      loadPlan(ctx.db, ctx.organisationId, { status: "DRAFT" }),
+      ctx.db.budget.count({ where: { organisationId: ctx.organisationId, isArchived: false } }),
+    ]);
+    const planCount = active || draft ? 1 : await ctx.db.budgetPlan.count({ where: { organisationId: ctx.organisationId } });
+
+    let tracking = null;
+    let signals = null;
+    let review: Review | null = null;
+    if (active) {
+      const { rows, incomeSoFar } = await spendRows(ctx.db, ctx.organisationId, active.periodStart);
+      const input = toInput(active);
+      tracking = trackPlan(input, rows, today, incomeSoFar);
+      const s = spendingSignals(input, rows, today);
+      signals = { frequent: s.frequent, merchants: s.merchants.slice(0, 8) };
+      const cached = await ctx.db.budgetReview.findUnique({
+        where: { planId_asOf: { planId: active.id, asOf: dateOf(today) } },
+      });
+      review = (cached?.payload as unknown as Review | undefined) ?? null;
+    }
+    return {
+      currency: org.currency,
+      today,
+      openPeriodStart: openStart,
+      active,
+      draft,
+      tracking,
+      signals,
+      review,
+      /** The plan is for a pay month that has since been closed. */
+      needsRollover: !!active && active.periodStart < openStart,
+      /** Old per-category budgets that can be imported as the first plan. */
+      legacyBudgets: planCount === 0 ? legacyCount : 0,
+    };
+  }),
+
+  /** Ask the model for a plan from the user's instructions. Saved as a DRAFT only. */
+  generate: orgProcedure
+    .input(
+      z.object({
+        instructions: z.string().trim().max(2000),
+        /** Start from the live plan and change it, instead of from scratch. */
+        adjust: z.boolean().default(false),
+        expectedDays: z.number().int().min(7).max(62).default(30),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const today = localToday();
+      const org = await ctx.db.organisation.findUniqueOrThrow({
+        where: { id: ctx.organisationId },
+        select: { currency: true },
+      });
+      const [pc, own, active] = await Promise.all([
+        loadPlanContext(ctx.db, ctx.organisationId, org.currency, today),
+        ownPfCategories(ctx.db, ctx.organisationId),
+        input.adjust ? loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" }) : null,
+      ]);
+      pc.expectedDays = input.expectedDays;
+      const base = active
+        ? { expectedIncome: active.expectedIncome, savingsTarget: active.savingsTarget, lines: active.lines.map((l) => ({ category: l.category, limit: l.limit, tier: l.tier })) }
+        : null;
+
+      let plan;
+      try {
+        plan = await proposePlan(getLlm(), pc, input.instructions, own, base);
+      } catch (e) {
+        aiError(e);
+      }
+
+      const openStart = await openPeriodStart(ctx.db, ctx.organisationId);
+      const draft = await ctx.db.$transaction(async (tx) => {
+        await tx.budgetPlan.deleteMany({ where: { organisationId: ctx.organisationId, status: "DRAFT" } });
+        return tx.budgetPlan.create({
+          data: {
+            organisationId: ctx.organisationId,
+            periodStart: dateOf(openStart),
+            expectedDays: input.expectedDays,
+            instructions: input.instructions,
+            expectedIncome: plan.expectedIncome,
+            savingsTarget: plan.savingsTarget,
+            summary: plan.summary || null,
+            status: "DRAFT",
+            source: "AI",
+            lines: { create: linesCreate(plan.lines.map((l) => ({ ...l, rationale: l.rationale ?? null }))) },
+          },
+          include: { lines: true },
+        });
+      });
+      return { draft: dto(draft), notes: plan.notes };
+    }),
+
+  /** A blank draft to fill in by hand (no AI needed). */
+  startBlank: orgProcedure
+    .input(z.object({ expectedIncome: money, savingsTarget: money.default(0), expectedDays: z.number().int().min(7).max(62).default(30) }))
+    .mutation(async ({ ctx, input }) => {
+      const openStart = await openPeriodStart(ctx.db, ctx.organisationId);
+      const draft = await ctx.db.$transaction(async (tx) => {
+        await tx.budgetPlan.deleteMany({ where: { organisationId: ctx.organisationId, status: "DRAFT" } });
+        return tx.budgetPlan.create({
+          data: {
+            organisationId: ctx.organisationId,
+            periodStart: dateOf(openStart),
+            expectedDays: input.expectedDays,
+            expectedIncome: input.expectedIncome,
+            savingsTarget: input.savingsTarget,
+            status: "DRAFT",
+            source: "MANUAL",
+          },
+          include: { lines: true },
+        });
+      });
+      return dto(draft);
+    }),
+
+  /** The user's edits to a draft (numbers, tiers, lines added or removed). */
+  saveDraft: orgProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        expectedIncome: money,
+        savingsTarget: money,
+        lines: z.array(lineInput).max(40),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const draft = await ctx.db.budgetPlan.findFirst({
+        where: { id: input.id, organisationId: ctx.organisationId, status: "DRAFT" },
+        select: { id: true },
+      });
+      if (!draft) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
+      const seen = new Set<string>();
+      for (const l of input.lines) {
+        const k = l.category.toLowerCase();
+        if (seen.has(k)) throw new TRPCError({ code: "BAD_REQUEST", message: `"${l.category}" appears twice` });
+        seen.add(k);
+      }
+      const saved = await ctx.db.$transaction(async (tx) => {
+        await tx.budgetPlanLine.deleteMany({ where: { planId: draft.id } });
+        return tx.budgetPlan.update({
+          where: { id: draft.id },
+          data: {
+            expectedIncome: input.expectedIncome,
+            savingsTarget: input.savingsTarget,
+            lines: { create: linesCreate(input.lines) },
+          },
+          include: { lines: true },
+        });
+      });
+      return dto(saved);
+    }),
+
+  /** The user confirms a draft: it becomes the live plan, the previous one is archived. */
+  activate: orgProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const draft = await ctx.db.budgetPlan.findFirst({
+      where: { id: input.id, organisationId: ctx.organisationId, status: "DRAFT" },
+      include: { lines: true },
+    });
+    if (!draft) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
+    if (!draft.lines.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Add at least one category before starting the plan" });
+    const total = draft.lines.reduce((s, l) => s + Number(l.limitAmount), 0);
+    if (total + Number(draft.savingsTarget) > Number(draft.expectedIncome) + 0.005) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "The limits plus your savings target are more than your income. Lower a line or raise the income." });
+    }
+    await ctx.db.$transaction([
+      ctx.db.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } }),
+      ctx.db.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } }),
+    ]);
+    return { success: true };
+  }),
+
+  discardDraft: orgProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const r = await ctx.db.budgetPlan.deleteMany({ where: { id: input.id, organisationId: ctx.organisationId, status: "DRAFT" } });
+    if (!r.count) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
+    return { success: true };
+  }),
+
+  /** The month was closed: carry the live plan into the new pay month unchanged. */
+  rollOver: orgProcedure.mutation(async ({ ctx }) => {
+    const [active, openStart] = await Promise.all([
+      loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" }),
+      openPeriodStart(ctx.db, ctx.organisationId),
+    ]);
+    if (!active) throw new TRPCError({ code: "NOT_FOUND", message: "There is no live plan" });
+    if (active.periodStart >= openStart) return { success: true };
+    await ctx.db.$transaction(async (tx) => {
+      await tx.budgetPlan.update({ where: { id: active.id }, data: { status: "ARCHIVED" } });
+      await tx.budgetPlan.create({
+        data: {
+          organisationId: ctx.organisationId,
+          periodStart: dateOf(openStart),
+          expectedDays: active.expectedDays,
+          instructions: active.instructions,
+          expectedIncome: active.expectedIncome,
+          savingsTarget: active.savingsTarget,
+          summary: active.summary,
+          status: "ACTIVE",
+          source: active.source,
+          lines: { create: linesCreate(active.lines) },
+        },
+      });
+    });
+    return { success: true };
+  }),
+
+  /** Turn the old per-category budgets into the first plan (once). */
+  importLegacy: orgProcedure.mutation(async ({ ctx }) => {
+    if (await ctx.db.budgetPlan.count({ where: { organisationId: ctx.organisationId } })) return { imported: 0 };
+    const legacy = await ctx.db.budget.findMany({ where: { organisationId: ctx.organisationId, isArchived: false } });
+    if (!legacy.length) return { imported: 0 };
+    const openStart = await openPeriodStart(ctx.db, ctx.organisationId);
+    const byCat = new Map<string, number>();
+    for (const b of legacy) {
+      const k = b.category.trim();
+      byCat.set(k, (byCat.get(k) ?? 0) + monthlyEquivalent(Number(b.limitAmount), b.period));
+    }
+    const total = [...byCat.values()].reduce((s, n) => s + n, 0);
+    await ctx.db.$transaction(async (tx) => {
+      await tx.budgetPlan.create({
+        data: {
+          organisationId: ctx.organisationId,
+          periodStart: dateOf(openStart),
+          instructions: "Imported from your earlier category budgets.",
+          // The old budgets never recorded income, so the plan has to hold at least their total.
+          expectedIncome: Math.round(total * 100) / 100,
+          status: "ACTIVE",
+          source: "LEGACY",
+          lines: {
+            create: [...byCat.entries()].map(([category, limit], i) => ({
+              category,
+              limitAmount: Math.round(limit * 100) / 100,
+              tier: "FLEXIBLE" as const,
+              sortOrder: i,
+            })),
+          },
+        },
+      });
+      // Their categories live on in the plan, so the old rows are put away, not deleted.
+      await tx.budget.updateMany({ where: { organisationId: ctx.organisationId, isArchived: false }, data: { isArchived: true } });
+    });
+    return { imported: byCat.size };
+  }),
+
+  /** The model's read of the month so far. Cached per day; `refresh` asks again. */
+  review: orgProcedure.input(z.object({ refresh: z.boolean().default(false) })).mutation(async ({ ctx, input }) => {
+    const today = localToday();
+    const active = await loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" });
+    if (!active) throw new TRPCError({ code: "NOT_FOUND", message: "Start a plan first" });
+    const asOf = dateOf(today);
+    if (!input.refresh) {
+      const cached = await ctx.db.budgetReview.findUnique({ where: { planId_asOf: { planId: active.id, asOf } } });
+      if (cached) return cached.payload as unknown as Review;
+    }
+    const org = await ctx.db.organisation.findUniqueOrThrow({ where: { id: ctx.organisationId }, select: { currency: true } });
+    const { rows, incomeSoFar } = await spendRows(ctx.db, ctx.organisationId, active.periodStart);
+    const plan = toInput(active);
+    const tracking = trackPlan(plan, rows, today, incomeSoFar);
+    if (!tracking.totals.spent) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "There's no spending in this month yet, so there is nothing to review." });
+    }
+    let review: Review;
+    try {
+      review = await reviewMonth(getLlm(), plan, tracking, spendingSignals(plan, rows, today), active.instructions, org.currency);
+    } catch (e) {
+      aiError(e);
+    }
+    const payload = review as unknown as Prisma.InputJsonValue;
+    await ctx.db.budgetReview.upsert({
+      where: { planId_asOf: { planId: active.id, asOf } },
+      create: { organisationId: ctx.organisationId, planId: active.id, asOf, payload },
+      update: { payload, createdAt: new Date() },
+    });
+    return review;
+  }),
+});

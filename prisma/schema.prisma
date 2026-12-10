@@ -96,21 +96,23 @@ model Organisation {
   smsSource              SmsSource?
   smsImportItems         SmsImportItem[]
   pfCycles               PfCycle[]
+  budgetPlans            BudgetPlan[]
+  budgetReviews          BudgetReview[]
 
   @@index([lsCustomerId])
 }
 
 model User {
-  id                String    @id @default(cuid())
-  email             String    @unique
-  name              String?
-  image             String?
-  hashedPassword    String?
-  emailVerified     DateTime?
-  role              UserRole  @default(OWNER)
-  gdprConsentAt     DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  image          String?
+  hashedPassword String?
+  emailVerified  DateTime?
+  role           UserRole  @default(OWNER)
+  gdprConsentAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   organisationId String?
   organisation   Organisation? @relation(fields: [organisationId], references: [id])
@@ -514,4 +516,77 @@ model EmailVerificationToken {
   createdAt DateTime @default(now())
 
   @@index([email])
+}
+
+// ─── AI budget plans ──────────────────────────────────────────────────────────
+// A plan covers one pay month. The model proposes it from the user's own words
+// and spending history; it stays a DRAFT until the user confirms it (ACTIVE).
+
+enum BudgetPlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+/// How essential a spending line is. Drives pacing and what a review may call "cut back".
+enum SpendTier {
+  ESSENTIAL
+  FLEXIBLE
+  DISCRETIONARY
+}
+
+model BudgetPlan {
+  id             String           @id @default(cuid())
+  organisationId String
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  /// First day of the pay month this plan covers (a PfCycle start).
+  periodStart    DateTime         @db.Date
+  /// How many days the user expects the month to last (pay day to pay day).
+  expectedDays   Int              @default(30)
+  /// The user's own instructions, kept so a plan can be re-read or adjusted.
+  instructions   String           @default("") @db.Text
+  expectedIncome Decimal          @db.Decimal(19, 4)
+  savingsTarget  Decimal          @default(0) @db.Decimal(19, 4)
+  /// The model's short explanation of the plan.
+  summary        String?          @db.Text
+  status         BudgetPlanStatus @default(DRAFT)
+  /// "AI", "MANUAL" or "LEGACY" (imported from the old per-category budgets).
+  source         String           @default("AI")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  lines   BudgetPlanLine[]
+  reviews BudgetReview[]
+
+  @@index([organisationId, status])
+}
+
+model BudgetPlanLine {
+  id          String     @id @default(cuid())
+  planId      String
+  plan        BudgetPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  category    String
+  limitAmount Decimal    @db.Decimal(19, 4)
+  tier        SpendTier  @default(FLEXIBLE)
+  rationale   String?
+  /// A visit/purchase cap per week the plan asks for (e.g. eating out), if any.
+  maxPerWeek  Int?
+  sortOrder   Int        @default(0)
+
+  @@index([planId])
+}
+
+/// A model review of a plan on one day, cached so reopening the page doesn't re-ask.
+model BudgetReview {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  planId         String
+  plan           BudgetPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  asOf           DateTime     @db.Date
+  payload        Json
+  createdAt      DateTime     @default(now())
+
+  @@unique([planId, asOf])
+  @@index([organisationId])
 }
