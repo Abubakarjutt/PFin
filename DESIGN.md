@@ -23,6 +23,26 @@ colors:
   chart-slate: "#5B7F95"
   chart-plum: "#8C6BA8"
   chart-rest: "#B8B5AC"
+  auth-hero-deep: "#081B12"
+  auth-hero: "#0A2116"
+  auth-hero-mid: "#0C2A1B"
+  auth-hero-lift: "#0F2E1C"
+  auth-hero-edge: "#0E2D1D"
+  auth-ring-sage: "#86EFAC"
+  auth-ring-rose: "#FCA5A5"
+  auth-border: "#E2E8F0"
+  email-ink: "#374151"
+  email-muted: "#6B7180"
+  email-faint: "#9CA3AF"
+  email-rule: "#D1D5DB"
+  email-warn: "#D97706"
+  chart-grid: "#C4C4C4"
+  danger-strong: "#C04545"
+  green-deep: "#2E7D52"
+  amber-deep: "#8A6A1F"
+  tint-blue: "hsl(221 78% 38% / 0.15)"
+  tint-violet: "hsl(262 78% 58% / 0.08)"
+  tint-green: "hsl(142 70% 45% / 0.06)"
 typography:
   display:
     fontFamily: "Fraunces, ui-serif, Georgia, serif"
@@ -46,6 +66,38 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 600
     letterSpacing: "0.1em"
+  stat:
+    fontFamily: "Fraunces, ui-serif, Georgia, serif"
+    fontSize: "2rem"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
+  hero:
+    fontFamily: "Fraunces, ui-serif, Georgia, serif"
+    fontSize: "clamp(2.5rem, 4vw, 3.75rem)"
+    fontWeight: 500
+    lineHeight: 1.05
+    letterSpacing: "-0.03em"
+  sidebar-brand:
+    fontFamily: "Fraunces, ui-serif, Georgia, serif"
+    fontSize: "1rem"
+    fontWeight: 500
+  numeral-404:
+    fontFamily: "Fraunces, ui-serif, Georgia, serif"
+    fontSize: "120px"
+    fontWeight: 500
+  email-subtitle:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 600
+  email-title:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+  email-body:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 400
   numeric:
     fontFamily: "DM Mono, ui-monospace, monospace"
     fontSize: "0.8125rem"
@@ -58,6 +110,10 @@ rounded:
   lg: "10px"
   xl: "14px"
   2xl: "18px"
+  nav: "9px"
+  pill: "100px"
+  hairline: "2px"
+  marker: "3px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -147,6 +203,12 @@ Amber and red as **text** use darker twins so they pass 4.5:1: Watch Amber text 
 ### Chart palette
 Category charts cycle through Ledger Green, Watch Amber, Sage, Alert Red, then **Chart Forest** (#2E8B57), **Chart Gold** (#D4A854), **Chart Slate** (#5B7F95) and **Chart Plum** (#8C6BA8). Small remaining categories fold into **Chart Rest** (#B8B5AC). Chart tick labels are 12px Slate Note.
 
+### Surface exceptions
+These values are intentional and live outside the app palette.
+- **Auth hero** (login and register): a deep forest panel of Auth Hero Deep (#081B12), Auth Hero (#0A2116), Auth Hero Mid (#0C2A1B), Auth Hero Lift (#0F2E1C) and Auth Hero Edge (#0E2D1D), with faint Sage (#86EFAC) and Rose (#FCA5A5) ring glows at 7% and a slate border (#E2E8F0) on the form side. It is the only dark-green surface; in-app pages never use it.
+- **Email templates** (`lib/resend.ts`): email clients cannot read CSS variables, so mail uses fixed greys: Email Ink (#374151), Email Muted (#6B7180), Email Faint (#9CA3AF), Email Rule (#D1D5DB) and Email Warn (#D97706).
+- **Sidebar and chart tints**: translucent blue, violet and green washes (`globals.css`, 15%, 8% and 6%) behind the shell; chart gridlines use #C4C4C4; deep text twins #2E7D52 (green), #8A6A1F (amber) and #C04545 (strong danger) are for small text on tinted fills.
+
 ### Named Rules
 **The One Green Rule.** Ledger Green is the only accent. Amber and red mean status, never decoration.
 **The Warm Edge Rule.** Borders and dividers use the warm rule colour (#E4E1D8). No cool grey lines on cream.
@@ -164,6 +226,10 @@ Category charts cycle through Ledger Green, Watch Amber, Sage, Alert Red, then *
 - **Headline** (Fraunces 500, ~1.125rem, 1.3): card and section titles.
 - **Body** (DM Sans 400, 0.875rem, 1.6): UI text and descriptions; keep prose near 65ch.
 - **Label** (DM Sans 600, 0.75rem, +0.1em, uppercase): KPI captions, table heads, sidebar section labels.
+- **Stat** (Fraunces 500, 2rem): the large figure on the goals page.
+- **Hero** (Fraunces 500, clamp 2.5rem to 3.75rem): the login and register headline only.
+- **Email** (system sans, 1.5rem title and 0.9375rem body): mail templates only, since email cannot load the app fonts.
+- **404 numeral** (120px): a one-off display size on the not-found page.
 - **Numeric** (DM Mono, tabular figures, -0.01em): every amount, percentage and count, via the `.num` utility.
 
 ### Named Rules
@@ -187,7 +253,7 @@ Hybrid: surfaces are flat at rest with a hairline ring plus a very soft ambient 
 
 ## Shapes
 
-Soft and rounded: controls (buttons, inputs) 14px, cards 18px, icon chips 12px, small buttons 10px, pills fully round. Corners are consistent within a family so nested elements step down one size. The three-pixel colour bar across the top of a KPI card is the one signature shape detail.
+Soft and rounded: controls (buttons, inputs) 14px, cards 18px, icon chips 12px, small buttons 10px, pills fully round (100px). The sidebar nav items use 9px with a 3px active marker, and a 2px hairline rounds thin progress tracks. Corners are consistent within a family so nested elements step down one size. The three-pixel colour bar across the top of a KPI card is the one signature shape detail.
 
 ## Components
 
