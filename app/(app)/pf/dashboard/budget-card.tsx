@@ -26,7 +26,7 @@ export function BudgetCard({ currency }: { currency: string }) {
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-foreground font-serif text-base font-medium">Budget</h2>
-          <p className="text-muted-foreground/60 mt-0.5 text-[11px]">
+          <p className="text-muted-foreground mt-0.5 text-[11px]">
             Day {t.dayNumber} of {t.expectedDays} · {t.daysLeft} days left
           </p>
         </div>

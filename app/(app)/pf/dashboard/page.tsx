@@ -104,7 +104,7 @@ function CardTitle({
     <div className="mb-5 flex items-start justify-between gap-3">
       <div>
         <h2 className="text-foreground font-serif text-base font-medium">{title}</h2>
-        {sub && <p className="text-muted-foreground/60 mt-0.5 text-[11px]">{sub}</p>}
+        {sub && <p className="text-muted-foreground mt-0.5 text-[11px]">{sub}</p>}
       </div>
       {right}
     </div>
@@ -145,7 +145,7 @@ function Kpi({
       >
         {value}
       </p>
-      <p className="text-muted-foreground/70 mt-2 text-[11px] font-semibold tracking-[0.1em] uppercase">
+      <p className="text-muted-foreground mt-2 text-[11px] font-semibold tracking-[0.1em] uppercase">
         {label}
       </p>
       {sub && <p className="text-muted-foreground mt-1 text-xs">{sub}</p>}
@@ -373,7 +373,7 @@ export default function PfDashboardPage() {
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-muted-foreground/70 text-[10px] font-semibold tracking-[0.12em] uppercase">
+                      <span className="text-muted-foreground text-[10px] font-semibold tracking-[0.12em] uppercase">
                         Spent
                       </span>
                       <span className="num text-foreground font-serif text-xl font-medium">

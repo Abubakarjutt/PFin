@@ -7,7 +7,7 @@ colors:
   ledger-green: "#1A6644"
   green-mist: "#EBF5F0"
   card-white: "#FFFFFF"
-  slate-note: "#6B7180"
+  slate-note: "#646978"
   rule-warm: "#E4E1D8"
   alert-red: "#C05151"
   watch-amber: "#C9A86A"
@@ -129,7 +129,7 @@ A cream-and-green palette: restrained, warm and financial without being corporat
 - **Paper Cream** (#F4F3EF): app background.
 - **Card White** (#FFFFFF): cards, inputs, popovers.
 - **Ink** (#0F1117): body text and headings.
-- **Slate Note** (#6B7180): secondary text, captions, placeholders (at reduced opacity).
+- **Slate Note** (#646978): secondary text, captions, placeholders (at reduced opacity).
 - **Rule Warm** (#E4E1D8): borders and dividers; warm, never grey-blue.
 - **Obsidian** (#0D121C), **Obsidian Raised** (#161D2D), **Obsidian Text** (#BCC3D2): the sidebar. **Nav Blue** (#5382EA) marks sidebar focus and active accents.
 

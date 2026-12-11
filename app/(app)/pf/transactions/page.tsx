@@ -308,13 +308,13 @@ export default function PfTransactionsPage() {
         </div>
       ) : !data?.items.length ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
-          <CreditCard className="text-muted-foreground/40 mb-3 h-10 w-10" />
+          <CreditCard className="text-muted-foreground mb-3 h-10 w-10" />
           {period ? (
             <>
               <p className="text-muted-foreground text-sm font-medium">
                 No transactions in this month
               </p>
-              <p className="text-muted-foreground/60 mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 Your data may be in a different year — use &laquo; to jump back
               </p>
               <Button
@@ -329,7 +329,7 @@ export default function PfTransactionsPage() {
           ) : (
             <>
               <p className="text-muted-foreground text-sm font-medium">No transactions yet</p>
-              <p className="text-muted-foreground/60 mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 Import a bank statement, or add one manually
               </p>
               <div className="mt-4 flex gap-2">
@@ -381,7 +381,7 @@ export default function PfTransactionsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium">{txn.merchantName}</div>
-                      <div className="text-muted-foreground/60 max-w-xs truncate text-xs">
+                      <div className="text-muted-foreground max-w-xs truncate text-xs">
                         {txn.description}
                       </div>
                       {txn.goal && (

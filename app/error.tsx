@@ -29,7 +29,7 @@ export default function GlobalError({
           <p className="text-muted-foreground mb-6">
             An unexpected error occurred. Our team has been notified.
             {error.digest && (
-              <span className="block mt-1 text-xs font-mono text-muted-foreground/60">
+              <span className="block mt-1 text-xs font-mono text-muted-foreground">
                 Error ID: {error.digest}
               </span>
             )}

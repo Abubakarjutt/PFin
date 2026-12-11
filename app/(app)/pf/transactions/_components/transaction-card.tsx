@@ -72,7 +72,7 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
               onDelete(txn.id);
             }
           }}
-          className="text-muted-foreground/40 hover:text-red-500 transition-colors"
+          className="text-muted-foreground hover:text-red-500 transition-colors"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

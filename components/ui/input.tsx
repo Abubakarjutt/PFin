@@ -11,7 +11,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         className={cn(
           "flex h-9 w-full rounded-xl border border-input bg-white px-3 py-2 text-sm",
           "shadow-[0_1px_2px_0_rgb(0,0,0,0.05),0_0_0_1px_rgb(0,0,0,0.02)]",
-          "placeholder:text-muted-foreground/50",
+          "placeholder:text-muted-foreground",
           "transition-all duration-150",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-0 focus-visible:border-primary/60",
           "hover:border-border",

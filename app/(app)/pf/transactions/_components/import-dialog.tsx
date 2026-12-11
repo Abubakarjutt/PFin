@@ -256,15 +256,15 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
                 ${dragging ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-primary/50"}`}
             >
               {fileCategory === "image"
-                ? <ImageIcon className="h-8 w-8 text-muted-foreground/40 mb-2" />
-                : <Upload className="h-8 w-8 text-muted-foreground/40 mb-2" />
+                ? <ImageIcon className="h-8 w-8 text-muted-foreground mb-2" />
+                : <Upload className="h-8 w-8 text-muted-foreground mb-2" />
               }
               {file ? (
                 <p className="text-sm font-medium">{file.name}</p>
               ) : (
                 <>
                   <p className="text-sm text-muted-foreground">Drop PDF, CSV, or image here</p>
-                  <p className="text-xs text-muted-foreground/60 mt-1">JPEG · PNG · WEBP · PDF · CSV · max 20 MB</p>
+                  <p className="text-xs text-muted-foreground mt-1">JPEG · PNG · WEBP · PDF · CSV · max 20 MB</p>
                 </>
               )}
               <input

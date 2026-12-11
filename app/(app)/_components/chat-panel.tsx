@@ -1669,7 +1669,7 @@ export function ChatPanel() {
                 }}
                 disabled={isStreaming}
                 aria-label="Message"
-                className="border-input placeholder:text-muted-foreground/50 focus-visible:ring-primary/30 focus-visible:border-primary/60 disabled:bg-muted/50 max-h-40 min-h-9 flex-1 resize-none overflow-y-auto rounded-xl border bg-white px-3 py-2 text-sm leading-5 shadow-[0_1px_2px_0_rgb(0,0,0,0.05),0_0_0_1px_rgb(0,0,0,0.02)] transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="border-input placeholder:text-muted-foreground focus-visible:ring-primary/30 focus-visible:border-primary/60 disabled:bg-muted/50 max-h-40 min-h-9 flex-1 resize-none overflow-y-auto rounded-xl border bg-white px-3 py-2 text-sm leading-5 shadow-[0_1px_2px_0_rgb(0,0,0,0.05),0_0_0_1px_rgb(0,0,0,0.02)] transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
               
               <Button

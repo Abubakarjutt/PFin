@@ -108,7 +108,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
       <PopoverContent className="w-56 p-0 shadow-xl border-border/50 rounded-xl overflow-hidden">
         {/* Header */}
         <div className="px-3 pt-3 pb-2">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50 mb-2">Category</p>
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Category</p>
           {/* Search bar */}
           <div className={cn(
             "flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-150",
@@ -121,12 +121,12 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search…"
-              className="flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/60 min-w-0"
+              className="flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground min-w-0"
             />
             {search && (
               <button
                 onClick={() => { setSearch(""); inputRef.current?.focus(); }}
-                className="text-muted-foreground/50 hover:text-foreground transition-colors shrink-0"
+                className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -137,7 +137,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
         {/* Divider + count */}
         <div className="flex items-center gap-2 px-3 pb-1.5">
           <div className="flex-1 h-px bg-border/40" />
-          <span className="text-[10px] text-muted-foreground/40 tabular-nums shrink-0">
+          <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
             {filtered.length} of {CATEGORIES.length}
           </span>
         </div>
@@ -147,7 +147,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-6 gap-1.5">
               <Search className="h-5 w-5 text-muted-foreground/20" />
-              <p className="text-xs text-muted-foreground/50">No match for &ldquo;{search}&rdquo;</p>
+              <p className="text-xs text-muted-foreground">No match for &ldquo;{search}&rdquo;</p>
             </div>
           ) : (
             filtered.map((c) => {
