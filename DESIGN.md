@@ -1,0 +1,227 @@
+---
+name: Trivio PF
+description: A private personal-finance ledger on warm paper, with forest-green trust, serif headings and exact mono numbers.
+colors:
+  paper-cream: "#F4F3EF"
+  ink: "#0F1117"
+  ledger-green: "#1A6644"
+  green-mist: "#EBF5F0"
+  card-white: "#FFFFFF"
+  slate-note: "#6B7180"
+  rule-warm: "#E4E1D8"
+  alert-red: "#C05151"
+  watch-amber: "#C9A86A"
+  sage: "#93C4AE"
+  obsidian: "#0D121C"
+  obsidian-raised: "#161D2D"
+  obsidian-text: "#BCC3D2"
+  nav-blue: "#5382EA"
+typography:
+  display:
+    fontFamily: "Fraunces, ui-serif, Georgia, serif"
+    fontSize: "1.75rem"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Fraunces, ui-serif, Georgia, serif"
+    fontSize: "1.125rem"
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: "-0.025em"
+  body:
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  label:
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.6875rem"
+    fontWeight: 600
+    letterSpacing: "0.1em"
+  numeric:
+    fontFamily: "DM Mono, ui-monospace, monospace"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    letterSpacing: "-0.01em"
+    fontFeature: "'tnum'"
+rounded:
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "14px"
+  2xl: "18px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "16px"
+  lg: "24px"
+  xl: "32px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ledger-green}"
+    textColor: "{colors.card-white}"
+    rounded: "{rounded.xl}"
+    height: "36px"
+    padding: "8px 16px"
+  button-outline:
+    backgroundColor: "{colors.card-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xl}"
+    height: "36px"
+    padding: "8px 16px"
+  button-secondary:
+    backgroundColor: "{colors.green-mist}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xl}"
+    height: "36px"
+    padding: "8px 16px"
+  card:
+    backgroundColor: "{colors.card-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.2xl}"
+    padding: "24px"
+  input:
+    backgroundColor: "{colors.card-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xl}"
+    height: "36px"
+    padding: "8px 12px"
+  sidebar:
+    backgroundColor: "{colors.obsidian}"
+    textColor: "{colors.obsidian-text}"
+    width: "232px"
+---
+
+# Design System: Trivio PF
+
+## Overview
+
+**Creative North Star: "The Private Ledger"**
+
+A well-kept personal ledger that happens to live on your own machine. Warm cream paper under white cards, serif headings like a bound book, and every figure set in tabular mono so columns of money line up and can be trusted. A single forest green carries trust and "on track"; amber and a muted red speak only when something needs watching. The dark obsidian sidebar frames the paper like a desk edge, so the working surface stays calm.
+
+Density is moderate and unhurried: this is an Operate surface people open on payday to understand a month, not a dashboard to stare at. Brand lives in details (the serif, the numbers, the faint paper grain), not in decoration. The product promises privacy, so the interface avoids anything that reads as flashy, sales-driven or alarmist.
+
+**Key Characteristics:**
+- Warm paper canvas, white cards, hairline shadows instead of borders.
+- Serif for headings and big figures, sans for UI text, mono with tabular figures for every amount.
+- One green accent; amber and red reserved for status.
+- Soft, tactile components: generous radii, a small press-down on buttons.
+- Motion is a short rise-in on arrival; it never loops or distracts.
+
+## Colors
+
+A cream-and-green palette: restrained, warm and financial without being corporate blue.
+
+### Primary
+- **Ledger Green** (#1A6644): the single brand and action colour. Primary buttons, links, focus rings, "on track" status, progress fills, positive figures. Appears on a small share of any screen.
+
+### Secondary
+- **Green Mist** (#EBF5F0): secondary buttons, muted and accent surfaces, selected rows.
+- **Sage** (#93C4AE): chart fills and light tints of the primary family.
+
+### Tertiary (status)
+- **Watch Amber** (#C9A86A): "watch" status, the paper-warm highlight on text selection, secondary chart series.
+- **Alert Red** (#C05151): over-budget, destructive confirmation, expense deltas. Destructive buttons use the system red (#EF4444).
+
+### Neutral
+- **Paper Cream** (#F4F3EF): app background.
+- **Card White** (#FFFFFF): cards, inputs, popovers.
+- **Ink** (#0F1117): body text and headings.
+- **Slate Note** (#6B7180): secondary text, captions, placeholders (at reduced opacity).
+- **Rule Warm** (#E4E1D8): borders and dividers; warm, never grey-blue.
+- **Obsidian** (#0D121C), **Obsidian Raised** (#161D2D), **Obsidian Text** (#BCC3D2): the sidebar. **Nav Blue** (#5382EA) marks sidebar focus and active accents.
+
+Dark mode swaps the paper for deep navy (#0E121B, cards #141924) and shifts the primary to a blue (#4075E7); the paper grain and green identity are a light-mode feature.
+
+### Named Rules
+**The One Green Rule.** Ledger Green is the only accent. Amber and red mean status, never decoration.
+**The Warm Edge Rule.** Borders and dividers use the warm rule colour (#E4E1D8). No cool grey lines on cream.
+
+## Typography
+
+**Display Font:** Fraunces (with Georgia, serif)
+**Body Font:** DM Sans (with system-ui, sans-serif)
+**Label/Mono Font:** DM Mono (with ui-monospace)
+
+**Character:** A bookish serif for headings and big numbers over a friendly geometric sans, with a mono for money. Fonts ship inside the app, so nothing is fetched from the network.
+
+### Hierarchy
+- **Display** (Fraunces 500, 1.75rem, 1.1): page titles and KPI figures, tight tracking (-0.03em).
+- **Headline** (Fraunces 500, ~1.125rem, 1.3): card and section titles.
+- **Body** (DM Sans 400, 0.875rem, 1.6): UI text and descriptions; keep prose near 65ch.
+- **Label** (DM Sans 600, 0.6875rem, +0.1em, uppercase): KPI captions, table heads, sidebar section labels.
+- **Numeric** (DM Mono, tabular figures, -0.01em): every amount, percentage and count, via the `.num` utility.
+
+### Named Rules
+**The Tabular Money Rule.** Any amount is mono with tabular figures so digits align down a column.
+
+## Layout
+
+Fixed 232px obsidian sidebar on the left; the cream canvas scrolls beside it. Pages use a page header (title, one-line description, optional action) over a content column of cards, capped around 64-80rem with 32px side padding and 24px between blocks. KPI rows use a 1/2/4-column grid; analytical cards use 2-3 column grids that collapse to one on narrow windows. Spacing runs on a 4px base (8, 16, 24, 32). The desktop shell reserves a transparent drag strip at the top of the window on macOS. Responsive padding is currently fixed on some pages and is a known gap on narrow widths.
+
+## Elevation & Depth
+
+Hybrid: surfaces are flat at rest with a hairline ring plus a very soft ambient shadow, so cards float just off the cream. Depth is tonal first (cream under white under obsidian), shadow second.
+
+### Shadow Vocabulary
+- **Card** (`0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)`): the standard card on pages.
+- **Card (utility)** (`0 1px 2px rgb(0 0 0 / .04), 0 2px 8px -2px rgb(0 0 0 / .06), 0 0 0 1px rgb(0 0 0 / .03)`): the `shadow-card` class on UI-kit cards; `shadow-card-md` and `shadow-card-lg` step it up for popovers and dialogs.
+- **Control** (`0 1px 2px rgb(0 0 0 / .05)`): outline buttons and inputs.
+
+### Named Rules
+**The Quiet Lift Rule.** Shadows are ambient and low. Nothing glows, and elevation never signals status.
+
+## Shapes
+
+Soft and rounded: controls (buttons, inputs) 14px, cards 18px, icon chips 12px, small buttons 10px, pills fully round. Corners are consistent within a family so nested elements step down one size. The three-pixel colour bar across the top of a KPI card is the one signature shape detail.
+
+## Components
+
+### Buttons
+- **Shape:** 14px radius, 36px tall (32px small, 44px large), semibold 14px text.
+- **Primary:** Ledger Green fill, white text, a hairline lift; hover darkens to 90%.
+- **Outline:** white fill, warm hairline border, soft control shadow; hover tints to muted.
+- **Secondary / Ghost / Link:** Green Mist fill; ghost shows a muted wash on hover only; link is green underlined on hover.
+- **Press / Focus:** active scales to 0.98 and drops its shadow; focus is a 2px green ring with offset.
+
+### Cards / Containers
+- **Corner Style:** 18px.
+- **Background:** white on the cream canvas.
+- **Shadow Strategy:** the Card shadow above; no borders.
+- **Internal Padding:** 20-24px.
+
+### KPI card
+White card with a 3px top bar in the metric's colour, a 36px tinted icon chip, a large serif mono figure, an uppercase label and an optional muted sub-line.
+
+### Inputs / Fields
+- **Style:** white, 14px radius, warm hairline border, soft control shadow, 36px tall.
+- **Focus:** the border shifts to the primary and a 30% primary ring appears; no offset.
+- **Disabled:** 50% opacity on a muted wash.
+
+### Navigation
+Obsidian sidebar, 232px, with a soft radial glow in one corner. Links are 16px stroke-1.75 icons plus labels in Obsidian Text; hover and active lift to Obsidian Raised with brighter text. Section labels are small uppercase. Settings and sign-out sit in a ruled footer. On narrow widths a mobile header replaces it.
+
+### Status bars
+A 8px pill track in warm tint with a fill in green, amber or red by state, and a thin dark tick marking where even-paced spending would be today.
+
+### Chat panel
+A side panel for the AI assistant. Proposed changes appear as Approve / Reject cards before anything is applied.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** set every amount in DM Mono with tabular figures (`.num`).
+- **Do** keep Ledger Green as the only accent and use amber (#C9A86A) and red (#C05151) only for status.
+- **Do** use white cards with the hairline-plus-ambient shadow on the cream canvas.
+- **Do** use 14px radius on controls and 18px on cards, and step radii down for nested items.
+- **Do** honour `prefers-reduced-motion`; arrival rise-ins are the only entrance motion.
+- **Do** say plainly when data stays local and when the AI is only proposing.
+
+### Don't:
+- **Don't** introduce a second brand colour, gradients on cards, or glowing shadows.
+- **Don't** use cool-grey borders on the cream canvas; use the warm rule colour.
+- **Don't** colour a figure red or amber unless it carries status.
+- **Don't** apply changes from the AI without an approval step in the UI.
+- **Don't** fetch fonts or assets from the network; they ship with the app.

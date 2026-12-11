@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T12:28:36.551970Z",
+  "title": "Design System: Trivio PF",
+  "extensions": {
+    "colorMeta": {
+      "ledger-green": {
+        "role": "primary",
+        "displayName": "Ledger Green",
+        "canonical": "hsl(153 59% 25%)"
+      },
+      "green-mist": {
+        "role": "secondary",
+        "displayName": "Green Mist",
+        "canonical": "hsl(150 33% 94%)"
+      },
+      "watch-amber": {
+        "role": "tertiary",
+        "displayName": "Watch Amber",
+        "canonical": "#C9A86A"
+      },
+      "alert-red": {
+        "role": "tertiary",
+        "displayName": "Alert Red",
+        "canonical": "#C05151"
+      },
+      "paper-cream": {
+        "role": "neutral",
+        "displayName": "Paper Cream",
+        "canonical": "hsl(48 19% 95%)"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "hsl(225 21% 7%)"
+      },
+      "obsidian": {
+        "role": "neutral",
+        "displayName": "Obsidian",
+        "canonical": "hsl(222 35% 8%)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and KPI figures."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Every amount, in tabular mono."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)",
+        "purpose": "Standard page card."
+      },
+      {
+        "name": "shadow-card",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.04), 0 2px 8px -2px rgb(0 0 0 / 0.06), 0 0 0 1px rgb(0 0 0 / 0.03)",
+        "purpose": "UI-kit cards."
+      },
+      {
+        "name": "control",
+        "value": "0 1px 2px 0 rgb(0,0,0,0.05)",
+        "purpose": "Outline buttons and inputs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "rise",
+        "value": "0.45s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Content arriving on a page, staggered 55ms."
+      },
+      {
+        "name": "hero",
+        "value": "0.7s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Auth and marketing entrances."
+      },
+      {
+        "name": "control",
+        "value": "150ms ease",
+        "purpose": "Hover, press and focus transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action on a page or dialog.",
+      "html": "<button class=\"ds-btn-primary\">Confirm &amp; start tracking</button>",
+      "css": ".ds-btn-primary{background:#1A6644;color:#fff;height:36px;padding:8px 16px;border:0;border-radius:14px;font:600 14px 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.06);cursor:pointer;transition:all .15s}.ds-btn-primary:hover{background:rgba(26,102,68,.9)}.ds-btn-primary:active{transform:scale(.98);box-shadow:none}.ds-btn-primary:focus-visible{outline:2px solid #1A6644;outline-offset:2px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action next to a primary.",
+      "html": "<button class=\"ds-btn-outline\">Adjust with AI</button>",
+      "css": ".ds-btn-outline{background:#fff;color:#0F1117;height:36px;padding:8px 16px;border:1px solid #E4E1D8;border-radius:14px;font:600 14px 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.05);cursor:pointer;transition:all .15s}.ds-btn-outline:hover{background:rgba(235,245,240,.5)}.ds-btn-outline:active{transform:scale(.98)}.ds-btn-outline:focus-visible{outline:2px solid #1A6644;outline-offset:2px}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Single-line text and number fields.",
+      "html": "<input class=\"ds-input\" placeholder=\"Income (5000)\" />",
+      "css": ".ds-input{height:36px;width:220px;background:#fff;color:#0F1117;padding:8px 12px;border:1px solid #E4E1D8;border-radius:14px;font:400 14px 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:all .15s}.ds-input::placeholder{color:rgba(107,113,128,.5)}.ds-input:focus-visible{outline:none;border-color:rgba(26,102,68,.6);box-shadow:0 0 0 2px rgba(26,102,68,.3)}"
+    },
+    {
+      "name": "KPI Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A single headline figure with its caption.",
+      "html": "<div class=\"ds-kpi\"><i class=\"ds-kpi-bar\"></i><div class=\"ds-kpi-chip\">$</div><p class=\"ds-kpi-num\">$2,450.00</p><p class=\"ds-kpi-label\">Spent this month</p></div>",
+      "css": ".ds-kpi{position:relative;overflow:hidden;width:220px;background:#fff;border-radius:18px;padding:20px;box-shadow:0 0 0 1px rgba(15,17,23,.04),0 1px 2px rgba(15,17,23,.04),0 8px 24px -8px rgba(15,17,23,.08)}.ds-kpi-bar{position:absolute;inset:0 0 auto 0;height:3px;background:#1A6644;opacity:.7}.ds-kpi-chip{width:36px;height:36px;border-radius:12px;background:#1A664414;color:#1A6644;display:flex;align-items:center;justify-content:center;margin-bottom:16px;font:600 16px 'DM Sans',sans-serif}.ds-kpi-num{margin:0;font:500 28px/1 'Fraunces',Georgia,serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#0F1117}.ds-kpi-label{margin:8px 0 0;font:600 11px 'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:rgba(107,113,128,.7)}"
+    },
+    {
+      "name": "Budget Status Bar",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Spent against a limit, with an even-pace tick.",
+      "html": "<div class=\"ds-bar\"><div class=\"ds-bar-fill\"></div><div class=\"ds-bar-tick\"></div></div>",
+      "css": ".ds-bar{position:relative;width:260px;height:8px;border-radius:999px;background:rgba(228,225,216,.6)}.ds-bar-fill{height:100%;width:62%;border-radius:999px;background:#1A6644}.ds-bar-tick{position:absolute;top:-4px;left:50%;width:2px;height:16px;border-radius:2px;background:rgba(15,17,23,.55)}"
+    },
+    {
+      "name": "Sidebar Link",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Navigation row in the obsidian sidebar.",
+      "html": "<div class=\"ds-side\"><a class=\"ds-side-link\">Budgets</a><a class=\"ds-side-link ds-side-active\">Overview</a></div>",
+      "css": ".ds-side{width:208px;background:#0D121C;padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:2px}.ds-side-link{padding:8px 12px;border-radius:10px;color:#BCC3D2;font:500 14px 'DM Sans',sans-serif;cursor:pointer;transition:all .15s}.ds-side-link:hover,.ds-side-active{background:#161D2D;color:#E8ECF4}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Private Ledger",
+    "overview": "A well-kept personal ledger that lives on your own machine: warm cream paper under white cards, serif headings, and exact tabular numbers. One forest green carries trust; amber and red speak only for status.",
+    "keyCharacteristics": [
+      "Warm paper canvas, white cards, hairline shadows instead of borders.",
+      "Serif headings, sans UI text, mono tabular figures for every amount.",
+      "One green accent; amber and red reserved for status.",
+      "Soft, tactile components with generous radii and a small press-down.",
+      "Motion is a short rise-in on arrival and never loops."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "Ledger Green is the only accent. Amber and red mean status, never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Edge Rule",
+        "body": "Borders and dividers use the warm rule colour (#E4E1D8). No cool grey lines on cream.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Any amount is mono with tabular figures so digits align down a column.",
+        "section": "typography"
+      },
+      {
+        "name": "The Quiet Lift Rule",
+        "body": "Shadows are ambient and low. Nothing glows, and elevation never signals status.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set every amount in DM Mono with tabular figures (.num).",
+      "Do keep Ledger Green as the only accent and use amber (#C9A86A) and red (#C05151) only for status.",
+      "Do use white cards with the hairline-plus-ambient shadow on the cream canvas.",
+      "Do use 14px radius on controls and 18px on cards, and step radii down for nested items.",
+      "Do honour prefers-reduced-motion; arrival rise-ins are the only entrance motion.",
+      "Do say plainly when data stays local and when the AI is only proposing."
+    ],
+    "donts": [
+      "Don't introduce a second brand colour, gradients on cards, or glowing shadows.",
+      "Don't use cool-grey borders on the cream canvas; use the warm rule colour.",
+      "Don't colour a figure red or amber unless it carries status.",
+      "Don't apply changes from the AI without an approval step in the UI.",
+      "Don't fetch fonts or assets from the network; they ship with the app."
+    ]
+  }
+}
