@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc/client";
@@ -41,6 +41,16 @@ export function DraftEditor({
   const [income, setIncome] = useState(String(draft.expectedIncome));
   const [savings, setSavings] = useState(String(draft.savingsTarget));
   const [again, setAgain] = useState(false);
+  const againRef = useRef<HTMLDivElement>(null);
+  // The panel opens below a long draft, off screen: bring it into view and
+  // put the cursor in the instructions box.
+  useEffect(() => {
+    if (!again) return;
+    const el = againRef.current;
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [again]);
 
   const num = (s: string) => (Number.isFinite(parseFloat(s)) ? parseFloat(s) : 0);
   const total = rows.reduce((s, r) => s + num(r.limit), 0);
@@ -195,7 +205,7 @@ export function DraftEditor({
       </div>
 
       {again && (
-        <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+        <div ref={againRef} className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
           <PlanPrompt
             compact
             initial={draft.instructions}
