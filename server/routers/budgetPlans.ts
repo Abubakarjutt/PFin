@@ -10,6 +10,8 @@ import {
   LlmError,
 } from "@/server/services/budget-ai.service";
 import {
+  carryOver,
+  categoryKey,
   monthlyEquivalent,
   spendingSignals,
   trackPlan,
@@ -325,32 +327,85 @@ export const budgetPlansRouter = createTRPCRouter({
   }),
 
   /** The month was closed: carry the live plan into the new pay month unchanged. */
-  rollOver: orgProcedure.mutation(async ({ ctx }) => {
-    const [active, openStart] = await Promise.all([
-      loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" }),
-      openPeriodStart(ctx.db, ctx.organisationId),
-    ]);
-    if (!active) throw new TRPCError({ code: "NOT_FOUND", message: "There is no live plan" });
-    if (active.periodStart >= openStart) return { success: true };
-    await ctx.db.$transaction(async (tx) => {
-      await tx.budgetPlan.update({ where: { id: active.id }, data: { status: "ARCHIVED" } });
-      await tx.budgetPlan.create({
-        data: {
-          organisationId: ctx.organisationId,
-          periodStart: dateOf(openStart),
-          expectedDays: active.expectedDays,
-          instructions: active.instructions,
-          expectedIncome: active.expectedIncome,
-          savingsTarget: active.savingsTarget,
-          summary: active.summary,
-          status: "ACTIVE",
-          source: active.source,
-          lines: { create: linesCreate(active.lines) },
-        },
+  rollOver: orgProcedure
+    .input(
+      z
+        .object({
+          /** New expected income for the month; the plan is re-fitted if its limits no longer fit. */
+          expectedIncome: money.optional(),
+          /** Carry unspent money forward and take back overspending on flexible lines. */
+          carry: z.boolean().default(false),
+        })
+        .default({ carry: false })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const [active, openStart] = await Promise.all([
+        loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" }),
+        openPeriodStart(ctx.db, ctx.organisationId),
+      ]);
+      if (!active) throw new TRPCError({ code: "NOT_FOUND", message: "There is no live plan" });
+      if (active.periodStart >= openStart) return { success: true, notes: [] as string[] };
+
+      const notes: string[] = [];
+      let lines = active.lines.map((l) => ({ ...l }));
+      if (input.carry) {
+        const txns = await ctx.db.statementTransaction.findMany({
+          where: {
+            organisationId: ctx.organisationId,
+            isExcluded: false,
+            type: "DEBIT",
+            date: { gte: dateOf(active.periodStart), lt: dateOf(openStart) },
+          },
+          select: { category: true, amount: true },
+        });
+        const spent = new Map<string, number>();
+        for (const t of txns) {
+          const k = categoryKey(t.category);
+          spent.set(k, (spent.get(k) ?? 0) + Number(t.amount));
+        }
+        const carried = carryOver(lines, spent);
+        lines = lines.map((l, i) => ({ ...l, limit: carried.lines[i].limit }));
+        notes.push(...carried.notes);
+      }
+
+      const income = input.expectedIncome ?? active.expectedIncome;
+      const room = income - active.savingsTarget;
+      const total = lines.reduce((s, l) => s + l.limit, 0);
+      if (total > room + 0.005) {
+        // Scale the non-essential lines down so the plan still fits; essentials stay put.
+        const fixed = lines.filter((l) => l.tier === "ESSENTIAL").reduce((s, l) => s + l.limit, 0);
+        const flex = total - fixed;
+        const factor = flex > 0 ? Math.max(0, (room - fixed) / flex) : 1;
+        lines = lines.map((l) => (l.tier === "ESSENTIAL" ? l : { ...l, limit: Math.round(l.limit * factor * 100) / 100 }));
+        notes.push(
+          fixed > room + 0.005
+            ? `Your essential lines alone (${Math.round(fixed * 100) / 100}) are more than income after savings (${Math.round(room * 100) / 100}). Raise income or lower the savings target.`
+            : "The limits were above your income after savings, so flexible lines were scaled down to fit."
+        );
+      }
+      if (input.expectedIncome != null && input.expectedIncome !== active.expectedIncome) {
+        notes.unshift(`Income set to ${input.expectedIncome}.`);
+      }
+
+      await ctx.db.$transaction(async (tx) => {
+        await tx.budgetPlan.update({ where: { id: active.id }, data: { status: "ARCHIVED" } });
+        await tx.budgetPlan.create({
+          data: {
+            organisationId: ctx.organisationId,
+            periodStart: dateOf(openStart),
+            expectedDays: active.expectedDays,
+            instructions: active.instructions,
+            expectedIncome: income,
+            savingsTarget: active.savingsTarget,
+            summary: active.summary,
+            status: "ACTIVE",
+            source: active.source,
+            lines: { create: linesCreate(lines) },
+          },
+        });
       });
-    });
-    return { success: true };
-  }),
+      return { success: true, notes };
+    }),
 
   /** Turn the old per-category budgets into the first plan (once). */
   importLegacy: orgProcedure.mutation(async ({ ctx }) => {

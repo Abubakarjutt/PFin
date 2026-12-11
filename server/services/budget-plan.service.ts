@@ -10,6 +10,8 @@ export type Tier = (typeof TIERS)[number];
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const norm = (s: string) => s.trim().toLowerCase();
+/** Loose category key: ignores case, spaces and punctuation ("Restaurants & Cafes" = "restaurants cafes"). */
+export const categoryKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export interface PlanLineInput {
   category: string;
@@ -130,6 +132,28 @@ export function parseStatedFigures(text: string): StatedFigures {
     if (sv) savings = sv.perMonth;
   }
   return { income: inc && inc.perMonth > 0 ? inc.perMonth : null, savings, savingsPct };
+}
+
+/**
+ * Carry last month's leftovers into the next plan. A flexible or discretionary line gains what it
+ * left unspent and loses what it overspent, by at most half its limit either way. Essentials are
+ * left as they are, so rent never shrinks because last month was cheap.
+ */
+export function carryOver(
+  lines: { category: string; limit: number; tier: Tier }[],
+  spentByCategory: Map<string, number>
+): { lines: { category: string; limit: number }[]; notes: string[] } {
+  const notes: string[] = [];
+  const out = lines.map((l) => {
+    if (l.tier === "ESSENTIAL") return { category: l.category, limit: l.limit };
+    const spent = spentByCategory.get(categoryKey(l.category)) ?? 0;
+    const delta = Math.max(-l.limit / 2, Math.min(l.limit / 2, l.limit - spent));
+    if (Math.abs(delta) < 0.5) return { category: l.category, limit: l.limit };
+    const limit = round2(l.limit + delta);
+    notes.push(`${l.category}: ${delta > 0 ? "+" : "-"}${round2(Math.abs(delta))} ${delta > 0 ? "left over from" : "taken back for overspending in"} last month.`);
+    return { category: l.category, limit };
+  });
+  return { lines: out, notes };
 }
 
 export interface NormalisedPlan {

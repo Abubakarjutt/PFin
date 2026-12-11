@@ -210,6 +210,27 @@ describe("rolling over, importing and isolation", () => {
     expect((await db.budgetPlan.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("ARCHIVED");
   });
 
+  it("rolls over with new income and carried leftovers, fitting the plan to the income", async () => {
+    const me = await newUser();
+    model.next = [PLAN];
+    const { draft } = await me.api.budgetPlans.generate({ instructions: "x" });
+    await me.api.budgetPlans.activate({ id: draft.id });
+    await me.api.pfCycles.setStart({ startDate: addDays(localToday(), -10) });
+    await me.api.statementTransactions.create({
+      date: addDays(localToday(), -5), description: "Cafe", merchantName: "Cafe", amount: 100, type: "DEBIT", category: "Restaurants & Cafes",
+    });
+    await me.api.pfCycles.close({});
+    const r = await me.api.budgetPlans.rollOver({ carry: true, expectedIncome: 2600 });
+    expect(r.notes.join(" ")).toMatch(/Income set to 2600/);
+    const cur = await me.api.budgetPlans.current();
+    expect(cur.active!.expectedIncome).toBe(2600);
+    const total = cur.active!.lines.reduce((s, l) => s + l.limit, 0);
+    expect(total + cur.active!.savingsTarget).toBeLessThanOrEqual(2600.05);
+    expect(cur.active!.lines.find((l) => l.category === "Rent & Mortgage")!.limit).toBe(1200);
+    // 100 of 300 spent on eating out last month: the 200 left over is carried (capped at half), then scaled to fit.
+    expect(r.notes.join(" ")).toMatch(/Restaurants & Cafes: \+150/);
+  });
+
   it("history shows plan vs actual for a closed month", async () => {
     const me = await newUser();
     expect(await me.api.budgetPlans.history()).toEqual({ months: [], repeatOver: [] });

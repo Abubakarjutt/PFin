@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   PlanProposalSchema,
   finaliseReview,
+  carryOver,
   monthlyEquivalent,
   normaliseProposal,
   parseStatedFigures,
@@ -236,5 +237,23 @@ describe("normaliseProposal with stated figures", () => {
     );
     expect(n.expectedIncome).toBe(5000);
     expect(n.savingsTarget).toBe(500);
+  });
+});
+
+describe("carryOver", () => {
+  it("adds leftovers and takes back overspend on non-essentials, capped at half, never touching essentials", () => {
+    const spent = new Map([["groceries", 100], ["eatingout", 300], ["fuel", 90], ["rent", 50]]);
+    const r = carryOver(
+      [
+        { category: "Rent", limit: 1000, tier: "ESSENTIAL" },
+        { category: "Groceries", limit: 400, tier: "FLEXIBLE" },
+        { category: "Eating out", limit: 200, tier: "DISCRETIONARY" },
+        { category: "Fuel", limit: 100, tier: "FLEXIBLE" },
+        { category: "Pets", limit: 50, tier: "FLEXIBLE" },
+      ],
+      spent
+    );
+    expect(r.lines.map((l) => l.limit)).toEqual([1000, 600, 100, 110, 75]);
+    expect(r.notes).toHaveLength(4);
   });
 });

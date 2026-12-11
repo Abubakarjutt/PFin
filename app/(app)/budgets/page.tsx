@@ -34,9 +34,11 @@ export default function BudgetPage() {
     onError: (e) => toast.error(e.message),
   });
   const blank = trpc.budgetPlans.startBlank.useMutation({ onSuccess: changed, onError: (e) => toast.error(e.message) });
+  const [carry, setCarry] = useState(false);
+  const [newIncome, setNewIncome] = useState("");
   const rollOver = trpc.budgetPlans.rollOver.useMutation({
-    onSuccess: () => {
-      toast.success("Plan carried into the new month");
+    onSuccess: ({ notes: n }) => {
+      toast.success("Plan carried into the new month", n.length ? { description: n.join(" ") } : undefined);
       changed();
     },
     onError: (e) => toast.error(e.message),
@@ -92,8 +94,24 @@ export default function BudgetPage() {
                 <span>
                   This plan was for the month you just closed. Use it again for the new month, or build a new one.
                 </span>
-                <span className="flex gap-2">
-                  <Button size="sm" onClick={() => rollOver.mutate()} disabled={rollOver.isPending}>
+                <span className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-1.5 text-xs">
+                    <input type="checkbox" checked={carry} onChange={(e) => setCarry(e.target.checked)} />
+                    Carry leftovers
+                  </label>
+                  <Input
+                    className="h-8 w-32 bg-white"
+                    type="number"
+                    min="0"
+                    placeholder={`Income (${data.active.expectedIncome})`}
+                    value={newIncome}
+                    onChange={(e) => setNewIncome(e.target.value)}
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => rollOver.mutate({ carry, expectedIncome: newIncome.trim() ? Number(newIncome) : undefined })}
+                    disabled={rollOver.isPending}
+                  >
                     Use the same plan
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setAdjusting(true)}>
