@@ -76,6 +76,62 @@ export function snapCategory(raw: unknown, own: readonly string[] = []): string 
   return clean || "Other";
 }
 
+export interface StatedFigures {
+  /** Monthly income the user wrote, or null. */
+  income: number | null;
+  /** Monthly savings target the user wrote as an amount, or null. */
+  savings: number | null;
+  /** Savings the user wrote as a percentage of income, or null. */
+  savingsPct: number | null;
+}
+
+const NUM = String.raw`(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(k|m|thousand|million|lakh|lac)?`;
+const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, lakh: 1e5, lac: 1e5 };
+const PER: [RegExp, number][] = [
+  [/^\s*(?:\/|per|a|each|every)\s*(?:week|wk)\b|^\s*(?:weekly)\b/i, 52 / 12],
+  [/^\s*(?:\/|per|a|each|every)\s*(?:fortnight|2 weeks|two weeks)\b|^\s*(?:biweekly|fortnightly)\b/i, 26 / 12],
+  [/^\s*(?:\/|per|a|each|every)\s*(?:year|yr|annum)\b|^\s*(?:yearly|annually|p\.?a\.?)\b/i, 1 / 12],
+];
+
+function amountAt(text: string, re: RegExp): { value: number; perMonth: number } | null {
+  const m = re.exec(text);
+  if (!m) return null;
+  const raw = Number(`${m[1].replace(/,/g, "")}${m[2] ? "." + m[2] : ""}`);
+  if (!Number.isFinite(raw)) return null;
+  const value = raw * (m[3] ? SCALE[m[3].toLowerCase()] : 1);
+  const after = text.slice(m.index + m[0].length);
+  const per = PER.find(([r]) => r.test(after));
+  return { value, perMonth: per ? round2(value * per[1]) : round2(value) };
+}
+
+/**
+ * Pull the income and savings the user wrote ("I earn 5,000 a month", "salary 80k per year",
+ * "save 500", "put aside 20%"). The model is told these too, but a small model can drop or
+ * change them, so the server applies them itself.
+ */
+export function parseStatedFigures(text: string): StatedFigures {
+  const t = text.replace(/[$£€₨]|rs\.?|pkr|usd|eur|gbp/gi, " ");
+  const cur = String.raw`(?:\s*(?:of|is|was|about|around|approximately|roughly|=|:|-)\s*|\s+)`;
+  const incomeRe = new RegExp(
+    String.raw`\b(?:i\s+(?:earn|make|get|take\s+home|bring\s+home|receive)|my\s+(?:monthly\s+|net\s+|take[- ]home\s+)?(?:income|salary|pay|wage|earnings)|(?:monthly\s+|net\s+|take[- ]home\s+)?(?:income|salary|pay))${cur}` + NUM,
+    "i"
+  );
+  const inc = amountAt(t, incomeRe);
+
+  let savings: number | null = null;
+  let savingsPct: number | null = null;
+  const pct = /\b(?:save|saving|savings|set\s+aside|put\s+aside|put\s+away)\b[^.\d%]{0,30}?(\d+(?:\.\d+)?)\s*%/i.exec(t);
+  if (pct) savingsPct = Math.min(100, Number(pct[1]));
+  else {
+    const sv = amountAt(
+      t,
+      new RegExp(String.raw`\b(?:save|saving|savings(?:\s+target|\s+goal)?|set\s+aside|put\s+aside|put\s+away)${cur}(?:at\s+least\s+)?` + NUM, "i")
+    );
+    if (sv) savings = sv.perMonth;
+  }
+  return { income: inc && inc.perMonth > 0 ? inc.perMonth : null, savings, savingsPct };
+}
+
 export interface NormalisedPlan {
   expectedIncome: number;
   savingsTarget: number;
@@ -92,16 +148,27 @@ export interface NormalisedPlan {
  */
 export function normaliseProposal(
   raw: PlanProposal,
-  opts: { own?: readonly string[]; fallbackIncome?: number } = {}
+  opts: { own?: readonly string[]; fallbackIncome?: number; stated?: StatedFigures } = {}
 ): NormalisedPlan {
   const notes: string[] = [];
-  let income = raw.expectedIncome > 0 ? raw.expectedIncome : (opts.fallbackIncome ?? 0);
-  if (!(raw.expectedIncome > 0) && income > 0) {
-    notes.push("The plan didn't state an income, so your recent average income was used.");
+  const stated = opts.stated;
+  let income: number;
+  if (stated?.income && stated.income > 0) {
+    income = stated.income;
+    if (raw.expectedIncome > 0 && Math.abs(raw.expectedIncome - income) > 0.5) {
+      notes.push(`Your income of ${round2(income)} was used, as you wrote it.`);
+    }
+  } else {
+    income = raw.expectedIncome > 0 ? raw.expectedIncome : (opts.fallbackIncome ?? 0);
+    if (!(raw.expectedIncome > 0) && income > 0) {
+      notes.push("You didn't say what you earn, so your typical monthly income from past months was used. Tell me your income to change it.");
+    }
   }
   income = round2(Math.max(0, income));
 
   let savings = round2(Math.max(0, raw.savingsTarget));
+  if (stated?.savings != null) savings = round2(stated.savings);
+  else if (stated?.savingsPct != null) savings = round2((income * stated.savingsPct) / 100);
   if (savings > income) {
     savings = income;
     notes.push("The savings target was higher than income and was capped at income.");

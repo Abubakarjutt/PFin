@@ -12,6 +12,7 @@ import {
   ReviewSchema,
   finaliseReview,
   normaliseProposal,
+  parseStatedFigures,
   type NormalisedPlan,
   type PlanInput,
   type Review,
@@ -40,6 +41,17 @@ export interface PlanContext {
   history: { category: string; avgMonthly: number; perWeek: number }[];
   commitments: { name: string; monthly: number; category: string | null }[];
   goals: { name: string; remaining: number; targetDate: string | null }[];
+}
+
+/**
+ * A typical month's income: the median of the finished months that had any income. One
+ * unusually large month (a bonus, a one-off transfer) doesn't drag it up the way a mean does.
+ */
+export function typicalIncome(perMonth: number[]): number {
+  const v = perMonth.filter((n) => n > 0).sort((a, b) => a - b);
+  if (!v.length) return 0;
+  const mid = Math.floor(v.length / 2);
+  return round2(v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2);
 }
 
 /** The user's finished pay months (most recent first, up to 3) and the open one. */
@@ -71,7 +83,7 @@ export async function loadPlanContext(
 
   const inRange = (d: string, p: { from: string; to: string | null }) =>
     d >= p.from && (p.to === null || d <= p.to);
-  let income = 0;
+  const incomeByMonth = finished.map(() => 0);
   const byCat = new Map<string, { total: number; count: number }>();
   let incomeSoFar = 0;
   for (const r of rows) {
@@ -82,8 +94,10 @@ export async function loadPlanContext(
       continue;
     }
     if (!finished.some((p) => inRange(d, p))) continue;
-    if (r.type === "CREDIT") income += amount;
-    else {
+    if (r.type === "CREDIT") {
+      const i = finished.findIndex((p) => inRange(d, p));
+      incomeByMonth[i] += amount;
+    } else {
       const cur = byCat.get(r.category) ?? { total: 0, count: 0 };
       cur.total += amount;
       cur.count += 1;
@@ -96,7 +110,7 @@ export async function loadPlanContext(
     currency,
     periodStart: open.from,
     expectedDays: 30,
-    avgIncome: months ? round2(income / months) : 0,
+    avgIncome: typicalIncome(incomeByMonth),
     incomeSoFar: round2(incomeSoFar),
     monthsOfHistory: months,
     history: [...byCat.entries()]
@@ -129,10 +143,14 @@ export function planPrompt(
   instructions: string,
   base?: { expectedIncome: number; savingsTarget: number; lines: { category: string; limit: number; tier: string }[] } | null
 ) {
+  const stated = parseStatedFigures(instructions);
   const data = {
     currency: ctx.currency,
     monthLengthDays: ctx.expectedDays,
-    averageMonthlyIncomeFromHistory: ctx.avgIncome || null,
+    ...(stated.income ? { incomeStatedByUser: stated.income } : {}),
+    ...(stated.savings != null ? { savingsStatedByUser: stated.savings } : {}),
+    ...(stated.savingsPct != null ? { savingsPercentStatedByUser: stated.savingsPct } : {}),
+    typicalMonthlyIncomeFromHistory: ctx.avgIncome || null,
     monthsOfHistory: ctx.monthsOfHistory,
     incomeReceivedSoFarThisMonth: ctx.incomeSoFar,
     averageMonthlySpendingByCategory: ctx.history,
@@ -152,7 +170,9 @@ export function planPrompt(
       "RULES:",
       `- One line per spending category, limits are for one month in ${ctx.currency}.`,
       "- Use these category names where they fit: " + CATEGORY_NAMES.join(", ") + ". Use a short custom name only if none fit.",
-      "- expectedIncome: use the income the user states; otherwise the historical average.",
+      "- expectedIncome: if incomeStatedByUser is present use exactly that number. Otherwise use typicalMonthlyIncomeFromHistory. Never invent a larger income.",
+      "- If savingsStatedByUser or savingsPercentStatedByUser is present, savingsTarget must match it.",
+      "- Size every limit from the user's real averageMonthlySpendingByCategory, then adjust toward the goal; do not hand out equal round amounts.",
       "- savingsTarget is money set aside, not a spending line.",
       "- The limits plus savingsTarget must not be more than expectedIncome.",
       "- tier: ESSENTIAL (rent, utilities, basic groceries, transport to work, debt, insurance, medicine), " +
@@ -172,7 +192,11 @@ export async function proposePlan(
   base?: Parameters<typeof planPrompt>[2]
 ): Promise<NormalisedPlan> {
   const raw = await llm.generateJson(PlanProposalSchema, planPrompt(ctx, instructions, base), { creative: true });
-  const plan = normaliseProposal(raw, { own, fallbackIncome: ctx.avgIncome || ctx.incomeSoFar });
+  const plan = normaliseProposal(raw, {
+    own,
+    fallbackIncome: ctx.avgIncome || ctx.incomeSoFar,
+    stated: parseStatedFigures(instructions),
+  });
   if (!plan.lines.length) throw new LlmError("The AI didn't produce any budget lines. Try describing your income and goals in a bit more detail.");
   return plan;
 }

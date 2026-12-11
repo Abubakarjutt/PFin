@@ -4,6 +4,7 @@ import {
   finaliseReview,
   monthlyEquivalent,
   normaliseProposal,
+  parseStatedFigures,
   snapCategory,
   spendingSignals,
   trackPlan,
@@ -212,5 +213,28 @@ describe("spendingSignals + finaliseReview", () => {
       20
     );
     expect(r.actions[0].estimatedSaving).toBeNull();
+  });
+});
+
+describe("parseStatedFigures", () => {
+  it("reads monthly income and savings amounts", () => {
+    expect(parseStatedFigures("I earn $5,000 a month and want to save 500")).toEqual({ income: 5000, savings: 500, savingsPct: null });
+    expect(parseStatedFigures("my salary is 80k per year")).toMatchObject({ income: 6666.67 });
+    expect(parseStatedFigures("I make 1200 per week")).toMatchObject({ income: 5200 });
+    expect(parseStatedFigures("income of Rs 150,000, save 20%")).toEqual({ income: 150000, savings: null, savingsPct: 20 });
+  });
+  it("returns nothing when no figures are given", () => {
+    expect(parseStatedFigures("cut eating out")).toEqual({ income: null, savings: null, savingsPct: null });
+  });
+});
+
+describe("normaliseProposal with stated figures", () => {
+  it("uses the income and savings the user wrote over the model's", () => {
+    const n = normaliseProposal(
+      proposal({ expectedIncome: 61000, savingsTarget: 0, lines: [{ category: "Groceries", limit: 400, tier: "ESSENTIAL" }] }),
+      { fallbackIncome: 61666, stated: { income: 5000, savings: null, savingsPct: 10 } }
+    );
+    expect(n.expectedIncome).toBe(5000);
+    expect(n.savingsTarget).toBe(500);
   });
 });
