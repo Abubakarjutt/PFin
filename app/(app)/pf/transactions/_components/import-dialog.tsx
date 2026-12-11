@@ -277,9 +277,9 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
             </div>
 
             {/* Privacy notice */}
-            <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800 px-3 py-2.5">
+            <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2.5">
               <ShieldCheck className="h-4 w-4 text-emerald-600 mt-0.5 flex-shrink-0" />
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 leading-relaxed">
+              <p className="text-xs text-emerald-700 leading-relaxed">
                 <span className="font-semibold">Privacy:</span>{" "}
                 Your account number, IBAN, card number, and contact details are automatically
                 redacted before any data leaves this app. Only transaction rows are sent to AI for parsing.
@@ -351,7 +351,7 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
             <p className="text-sm text-muted-foreground">{duplicates.length} transaction{duplicates.length !== 1 ? "s" : ""} may already exist in your records.</p>
             <div className="flex flex-col gap-2 max-h-48 overflow-y-auto">
               {duplicates.map((d, i) => (
-                <div key={i} className="flex items-center justify-between rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 px-3 py-2">
+                <div key={i} className="flex items-center justify-between rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
                   <div>
                     <p className="text-sm font-medium">{d.description}</p>
                     <p className="text-xs text-muted-foreground">

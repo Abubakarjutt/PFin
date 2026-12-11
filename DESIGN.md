@@ -133,7 +133,7 @@ A cream-and-green palette: restrained, warm and financial without being corporat
 - **Rule Warm** (#E4E1D8): borders and dividers; warm, never grey-blue.
 - **Obsidian** (#0D121C), **Obsidian Raised** (#161D2D), **Obsidian Text** (#BCC3D2): the sidebar. **Nav Blue** (#5382EA) marks sidebar focus and active accents.
 
-Dark mode swaps the paper for deep navy (#0E121B, cards #141924) and shifts the primary to a blue (#4075E7); the paper grain and green identity are a light-mode feature.
+The app is light only: there is no dark palette or theme toggle.
 
 Amber and red as **text** use darker twins so they pass 4.5:1: Watch Amber text #7A5C14, Alert Red text #A63F3F (via `textTone` in `app/(app)/budgets/_components/types.ts`). The lighter values stay for fills, bars and chips.
 

@@ -82,36 +82,6 @@
     --sidebar-width: 232px;
   }
 
-  .dark {
-    --background: 222 30% 8%;
-    --foreground: 38 20% 94%;
-    --card: 222 28% 11%;
-    --card-foreground: 38 20% 94%;
-    --popover: 222 28% 11%;
-    --popover-foreground: 38 20% 94%;
-    --primary: 221 78% 58%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 222 28% 18%;
-    --secondary-foreground: 38 20% 90%;
-    --muted: 222 28% 15%;
-    --muted-foreground: 220 12% 55%;
-    --accent: 222 28% 20%;
-    --accent-foreground: 38 20% 94%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 222 28% 20%;
-    --input: 222 28% 20%;
-    --ring: 221 78% 58%;
-
-    --sidebar-background: 222 35% 6%;
-    --sidebar-foreground: 220 20% 75%;
-    --sidebar-primary: 221 78% 62%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 35% 11%;
-    --sidebar-accent-foreground: 220 20% 90%;
-    --sidebar-border: 222 35% 13%;
-    --sidebar-ring: 221 78% 62%;
-  }
 }
 
 @layer base {
@@ -280,12 +250,6 @@
       0 2px 8px -2px rgb(0 0 0 / 0.06),
       0 0 0 1px rgb(0 0 0 / 0.03);
   }
-  .dark .shadow-card {
-    box-shadow:
-      0 1px 2px 0 rgb(0 0 0 / 0.2),
-      0 2px 8px -2px rgb(0 0 0 / 0.25),
-      0 0 0 1px rgb(255 255 255 / 0.05);
-  }
 
   .shadow-card-md {
     box-shadow:
@@ -293,24 +257,12 @@
       0 8px 20px -4px rgb(0 0 0 / 0.08),
       0 0 0 1px rgb(0 0 0 / 0.03);
   }
-  .dark .shadow-card-md {
-    box-shadow:
-      0 2px 4px -1px rgb(0 0 0 / 0.2),
-      0 8px 20px -4px rgb(0 0 0 / 0.3),
-      0 0 0 1px rgb(255 255 255 / 0.05);
-  }
 
   .shadow-card-lg {
     box-shadow:
       0 4px 8px -2px rgb(0 0 0 / 0.06),
       0 16px 40px -8px rgb(0 0 0 / 0.10),
       0 0 0 1px rgb(0 0 0 / 0.04);
-  }
-  .dark .shadow-card-lg {
-    box-shadow:
-      0 4px 8px -2px rgb(0 0 0 / 0.25),
-      0 16px 40px -8px rgb(0 0 0 / 0.4),
-      0 0 0 1px rgb(255 255 255 / 0.06);
   }
 
   /* Auth background — gradient mesh */
@@ -327,9 +279,6 @@
     background-color: hsl(38 30% 97%);
   }
 
-  .dark .bg-canvas {
-    background-color: hsl(222 30% 9%);
-  }
 
   /* Clickable card — lift + deeper shadow on hover */
   .card-interactive {
@@ -342,12 +291,6 @@
       0 0 0 1px rgba(15,17,23,0.05),
       0 2px 6px rgba(15,17,23,0.06),
       0 12px 32px -8px rgba(15,17,23,0.14);
-  }
-  .dark .card-interactive:hover {
-    box-shadow:
-      0 0 0 1px rgba(255,255,255,0.06),
-      0 2px 6px rgba(0,0,0,0.2),
-      0 12px 32px -8px rgba(0,0,0,0.35);
   }
 
   /* Table row hover */

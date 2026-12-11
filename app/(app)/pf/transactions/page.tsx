@@ -63,22 +63,22 @@ function BatchAutoOpen({ onBatchReady }: { onBatchReady: (b: PendingBatch) => vo
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-  "Food & Dining": "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300",
-  Transport: "bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300",
-  Shopping: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
-  Entertainment: "bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300",
+  "Food & Dining": "bg-violet-100 text-violet-700 ",
+  Transport: "bg-sky-100 text-sky-700 ",
+  Shopping: "bg-amber-100 text-amber-700 ",
+  Entertainment: "bg-pink-100 text-pink-700 ",
   "Health & Fitness":
-    "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  Utilities: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300",
-  Travel: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300",
-  Housing: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300",
-  Education: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300",
-  "Personal Care": "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/30 dark:text-fuchsia-300",
-  "Business Services": "bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-300",
-  Financial: "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
-  Income: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
-  Transfer: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  Other: "bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300",
+    "bg-emerald-100 text-emerald-700 ",
+  Utilities: "bg-yellow-100 text-yellow-700 ",
+  Travel: "bg-cyan-100 text-cyan-700 ",
+  Housing: "bg-orange-100 text-orange-700 ",
+  Education: "bg-indigo-100 text-indigo-700 ",
+  "Personal Care": "bg-fuchsia-100 text-fuchsia-700 ",
+  "Business Services": "bg-slate-100 text-slate-700 ",
+  Financial: "bg-teal-100 text-teal-700 ",
+  Income: "bg-green-100 text-green-700 ",
+  Transfer: "bg-blue-100 text-blue-700 ",
+  Other: "bg-gray-100 text-gray-700 ",
 };
 
 export default function PfTransactionsPage() {
@@ -395,7 +395,7 @@ export default function PfTransactionsPage() {
                         triggerClassName={`h-6 px-2 text-xs rounded-full ${CATEGORY_COLORS[txn.category] ?? CATEGORY_COLORS["Other"]}`}
                       />
                       {txn.needsCategory && (
-                        <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                        <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 ">
                           Needs category
                         </span>
                       )}

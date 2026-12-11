@@ -311,7 +311,7 @@ function SmsReviewSheet({
                       triggerClassName="h-6 px-2 text-xs rounded-full bg-muted"
                     />
                     {row.needsCategory && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 ">
                         Where did this money go?
                       </span>
                     )}
@@ -319,7 +319,7 @@ function SmsReviewSheet({
                       <span className="text-muted-foreground text-xs">remembered</span>
                     )}
                     {row.possibleDuplicate && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 ">
                         Possible duplicate
                       </span>
                     )}
