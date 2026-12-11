@@ -1,7 +1,7 @@
 "use client";
 
 import { formatCurrency } from "@/lib/utils";
-import { CARD_SHADOW, COLORS, TIER_LABEL, type Plan, type Tracking } from "./types";
+import { CARD_SHADOW, COLORS, TIER_LABEL, textTone, type Plan, type Tracking } from "./types";
 
 const statusColor = (s: "ON_TRACK" | "WATCH" | "OVER") =>
   s === "OVER" ? COLORS.red : s === "WATCH" ? COLORS.amber : COLORS.green;
@@ -11,7 +11,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   return (
     <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
       <p className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">{label}</p>
-      <p className="mt-1.5 font-serif text-2xl" style={tone ? { color: tone } : undefined}>
+      <p className="mt-1.5 font-serif text-2xl" style={tone ? { color: textTone(tone) } : undefined}>
         {value}
       </p>
       {sub && <p className="text-muted-foreground mt-0.5 text-xs">{sub}</p>}
@@ -52,7 +52,7 @@ export function PlanView({ plan, tracking, currency }: { plan: Plan; tracking: T
     <div className="space-y-6">
       <div
         className="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-5 py-3 text-sm"
-        style={{ background: `${statusColor(tracking.status)}14`, color: statusColor(tracking.status) }}
+        style={{ background: `${statusColor(tracking.status)}14`, color: textTone(statusColor(tracking.status)) }}
       >
         <span className="font-medium">{headline}</span>
         <span className="text-xs opacity-80">
@@ -102,18 +102,18 @@ export function PlanView({ plan, tracking, currency }: { plan: Plan; tracking: T
                     </span>
                     <span
                       className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                      style={{ background: `${color}1A`, color }}
+                      style={{ background: `${color}1A`, color: textTone(color) }}
                     >
                       {statusText[l.status]}
                     </span>
                     {l.overFrequency && (
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${COLORS.red}1A`, color: COLORS.red }}>
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${COLORS.red}1A`, color: textTone(COLORS.red) }}>
                         {l.perWeek}×/week · cap {l.maxPerWeek}
                       </span>
                     )}
                   </div>
                   <p className="text-sm tabular-nums">
-                    <span style={{ color }}>{fmt(l.spent)}</span>
+                    <span style={{ color: textTone(color) }}>{fmt(l.spent)}</span>
                     <span className="text-muted-foreground"> / {fmt(l.limit)}</span>
                   </p>
                 </div>

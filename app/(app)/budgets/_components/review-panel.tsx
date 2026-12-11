@@ -5,11 +5,11 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { CARD_SHADOW, COLORS, type ReviewData } from "./types";
+import { CARD_SHADOW, COLORS, textTone, type ReviewData } from "./types";
 
 const VERDICT = {
   UNPRODUCTIVE: { label: "Cut back", color: COLORS.red },
-  NEUTRAL: { label: "Fine", color: "#6B7280" },
+  NEUTRAL: { label: "Fine", color: "#646978" },
   PRODUCTIVE: { label: "Worth it", color: COLORS.green },
 } as const;
 
@@ -73,7 +73,7 @@ export function ReviewPanel({
                       <span className="text-muted-foreground text-xs">
                         {a.kind === "merchant" ? `in ${a.category}` : "category"}
                       </span>
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${v.color}1A`, color: v.color }}>
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${v.color}1A`, color: textTone(v.color) }}>
                         {v.label}
                       </span>
                     </div>

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePfCategories } from "@/app/(app)/pf/transactions/_components/category-picker";
-import { CARD_SHADOW, COLORS, TIER_LABEL, type Draft, type Tier } from "./types";
+import { CARD_SHADOW, COLORS, textTone, TIER_LABEL, type Draft, type Tier } from "./types";
 import { PlanPrompt } from "./plan-prompt";
 
 type Row = { key: string; category: string; limit: string; tier: Tier; rationale: string; maxPerWeek: string };
@@ -163,7 +163,7 @@ export function DraftEditor({
                   </SelectContent>
                 </Select>
                 <Input type="number" min="0" step="1" placeholder="—" value={r.maxPerWeek} onChange={(e) => update(r.key, { maxPerWeek: e.target.value })} />
-                <Button variant="ghost" size="icon" className="h-8 w-8" style={{ color: COLORS.red }} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} title="Remove">
+                <Button variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} title="Remove">
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -185,7 +185,7 @@ export function DraftEditor({
           <span>
             Limits <strong>{fmt(total)}</strong> + savings <strong>{fmt(num(savings))}</strong> of income <strong>{fmt(num(income))}</strong>
           </span>
-          <span className="font-medium" style={{ color: over > 0.005 ? COLORS.red : COLORS.green }}>
+          <span className="font-medium" style={{ color: over > 0.005 ? textTone(COLORS.red) : COLORS.green }}>
             {over > 0.005 ? `${fmt(over)} over your income` : `${fmt(Math.max(0, -over))} unassigned`}
           </span>
         </div>

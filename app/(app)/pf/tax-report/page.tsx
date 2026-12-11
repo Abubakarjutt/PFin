@@ -76,7 +76,7 @@ export default function TaxReportPage() {
                     <p className="mb-1 text-sm font-medium" style={{ color: "#0F1117" }}>
                       No transactions yet
                     </p>
-                    <p className="mb-4 text-xs" style={{ color: "#6B7180" }}>
+                    <p className="mb-4 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
                       Import bank statements to generate your income tax report.
                     </p>
                     <Link

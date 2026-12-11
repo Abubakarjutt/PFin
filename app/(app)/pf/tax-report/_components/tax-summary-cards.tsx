@@ -26,7 +26,7 @@ export function TaxSummaryCards({ totalIncome, totalDeductions, taxableIncome, c
           className="rounded-2xl p-4"
           style={{ background: "#fff", boxShadow: CARD_SHADOW, border: "1px solid #E4E1D8" }}
         >
-          <p className="text-xs font-medium mb-1" style={{ color: "#6B7180" }}>{card.label}</p>
+          <p className="text-xs font-medium mb-1" style={{ color: "hsl(var(--muted-foreground))" }}>{card.label}</p>
           <p className="text-xl font-semibold" style={{ color: card.color }}>{card.value}</p>
         </div>
       ))}

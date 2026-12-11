@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
-import { CARD_SHADOW, COLORS } from "./types";
+import { CARD_SHADOW, COLORS, textTone } from "./types";
 
 const dayLabel = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -46,7 +46,7 @@ export function HistoryPanel({ currency }: { currency: string }) {
                   {dayLabel(m.periodStart)} – {dayLabel(m.periodEnd)}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="num text-xs" style={{ color: over ? COLORS.red : COLORS.green }}>
+                  <span className="num text-xs" style={{ color: over ? textTone(COLORS.red) : COLORS.green }}>
                     {fmt(m.spent)} of {fmt(m.planned)}
                   </span>
                   <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -57,7 +57,7 @@ export function HistoryPanel({ currency }: { currency: string }) {
                   {m.lines.map((l) => (
                     <div key={l.category} className="flex justify-between">
                       <span>{l.category}</span>
-                      <span className="num" style={{ color: l.over ? COLORS.red : undefined }}>
+                      <span className="num" style={{ color: l.over ? textTone(COLORS.red) : undefined }}>
                         {fmt(l.spent)} / {fmt(l.limit)}
                       </span>
                     </div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
-import { CARD_SHADOW, COLORS } from "@/app/(app)/budgets/_components/types";
+import { CARD_SHADOW, COLORS, textTone } from "@/app/(app)/budgets/_components/types";
 
 const color = (s: "ON_TRACK" | "WATCH" | "OVER") => (s === "OVER" ? COLORS.red : s === "WATCH" ? COLORS.amber : COLORS.green);
 const label = { ON_TRACK: "On track", WATCH: "Watch", OVER: "Over" } as const;
@@ -32,7 +32,7 @@ export function BudgetCard({ currency }: { currency: string }) {
         </div>
         <span
           className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          style={{ background: `${color(t.status)}1f`, color: color(t.status) }}
+          style={{ background: `${color(t.status)}1f`, color: textTone(color(t.status)) }}
         >
           {label[t.status]}
         </span>
@@ -69,7 +69,7 @@ export function BudgetCard({ currency }: { currency: string }) {
           {flagged.map((l) => (
             <li key={l.category} className="flex items-center justify-between text-xs">
               <span className="text-foreground">{l.category}</span>
-              <span className="num" style={{ color: color(l.status) }}>
+              <span className="num" style={{ color: textTone(color(l.status)) }}>
                 {fmt(l.spent)} of {fmt(l.limit)} · {Math.round(l.used * 100)}%
               </span>
             </li>

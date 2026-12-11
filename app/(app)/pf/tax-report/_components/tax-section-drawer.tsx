@@ -62,7 +62,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
           <SheetClose asChild>
             <button
               className="rounded-lg p-1.5 transition-colors"
-              style={{ color: "#6B7180" }}
+              style={{ color: "hsl(var(--muted-foreground))" }}
               onMouseEnter={e => (e.currentTarget.style.background = "#E4E1D8")}
               onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
             >
@@ -113,7 +113,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
             className="flex items-center justify-between px-6 py-4"
             style={{ borderTop: "1px solid #E4E1D8" }}
           >
-            <p className="text-xs" style={{ color: "#6B7180" }}>
+            <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
               {data?.total} transactions · page {page} of {totalPages}
             </p>
             <div className="flex gap-2">

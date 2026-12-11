@@ -135,6 +135,8 @@ A cream-and-green palette: restrained, warm and financial without being corporat
 
 Dark mode swaps the paper for deep navy (#0E121B, cards #141924) and shifts the primary to a blue (#4075E7); the paper grain and green identity are a light-mode feature.
 
+Amber and red as **text** use darker twins so they pass 4.5:1: Watch Amber text #7A5C14, Alert Red text #A63F3F (via `textTone` in `app/(app)/budgets/_components/types.ts`). The lighter values stay for fills, bars and chips.
+
 ### Named Rules
 **The One Green Rule.** Ledger Green is the only accent. Amber and red mean status, never decoration.
 **The Warm Edge Rule.** Borders and dividers use the warm rule colour (#E4E1D8). No cool grey lines on cream.

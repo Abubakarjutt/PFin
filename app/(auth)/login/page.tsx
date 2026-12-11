@@ -217,7 +217,7 @@ function LoginPageInner() {
                 <label
                   htmlFor="email"
                   className="block text-xs font-medium"
-                  style={{ color: "#6B7180", letterSpacing: "0.07em", textTransform: "uppercase" }}
+                  style={{ color: "hsl(var(--muted-foreground))", letterSpacing: "0.07em", textTransform: "uppercase" }}
                 >
                   Email
                 </label>
@@ -239,7 +239,7 @@ function LoginPageInner() {
                   <label
                     htmlFor="password"
                     className="block text-xs font-medium"
-                    style={{ color: "#6B7180", letterSpacing: "0.07em", textTransform: "uppercase" }}
+                    style={{ color: "hsl(var(--muted-foreground))", letterSpacing: "0.07em", textTransform: "uppercase" }}
                   >
                     Password
                   </label>
