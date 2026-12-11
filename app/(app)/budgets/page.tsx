@@ -11,6 +11,7 @@ import { CARD_SHADOW } from "./_components/types";
 import { PlanPrompt } from "./_components/plan-prompt";
 import { PlanView } from "./_components/plan-view";
 import { ReviewPanel } from "./_components/review-panel";
+import { HistoryPanel } from "./_components/history-panel";
 import { DraftEditor } from "./_components/draft-editor";
 
 export default function BudgetPage() {
@@ -124,6 +125,7 @@ export default function BudgetPage() {
               hasSpending={data.tracking.totals.spent > 0}
               onDone={changed}
             />
+            <HistoryPanel currency={currency} />
           </>
         ) : (
           <div className="rounded-2xl bg-white p-8" style={{ boxShadow: CARD_SHADOW }}>

@@ -210,6 +210,23 @@ describe("rolling over, importing and isolation", () => {
     expect((await db.budgetPlan.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("ARCHIVED");
   });
 
+  it("history shows plan vs actual for a closed month", async () => {
+    const me = await newUser();
+    expect(await me.api.budgetPlans.history()).toEqual({ months: [], repeatOver: [] });
+    model.next = [PLAN];
+    const { draft } = await me.api.budgetPlans.generate({ instructions: "x" });
+    await me.api.budgetPlans.activate({ id: draft.id });
+    await me.api.pfCycles.setStart({ startDate: addDays(localToday(), -10) });
+    await me.api.statementTransactions.create({
+      date: addDays(localToday(), -5), description: "Mart", merchantName: "Mart", amount: 650, type: "DEBIT", category: "Groceries",
+    });
+    await me.api.pfCycles.close({});
+    await me.api.budgetPlans.rollOver();
+    const h = await me.api.budgetPlans.history();
+    expect(h.months).toHaveLength(1);
+    expect(h.months[0].lines.find((l) => l.category === "Groceries")).toMatchObject({ limit: 500, spent: 650, over: true });
+  });
+
   it("imports the old category budgets once, as the first live plan", async () => {
     const me = await newUser();
     await me.api.budgets.create({ name: "Food", category: "Groceries", limitAmount: 400 });

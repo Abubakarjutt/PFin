@@ -18,6 +18,7 @@ import {
   type Review,
   type SpendRow,
 } from "@/server/services/budget-plan.service";
+import { buildHistory } from "@/server/services/budget-history";
 import { dateOf, dayOf, loadCycles, localToday } from "@/server/services/pf-cycle.service";
 import { ownPfCategories } from "@/server/services/pf-categories.service";
 
@@ -151,6 +152,36 @@ export const budgetPlansRouter = createTRPCRouter({
       /** Old per-category budgets that can be imported as the first plan. */
       legacyBudgets: planCount === 0 ? legacyCount : 0,
     };
+  }),
+
+  /** Plan vs actual for past months, with categories that keep going over. */
+  history: orgProcedure.query(async ({ ctx }) => {
+    // Only months that are over: a plan swapped mid-month for the open month isn't history yet.
+    const openStart = await openPeriodStart(ctx.db, ctx.organisationId);
+    const plans = await ctx.db.budgetPlan.findMany({
+      where: { organisationId: ctx.organisationId, status: "ARCHIVED", periodStart: { lt: dateOf(openStart) } },
+      include: { lines: true },
+      orderBy: [{ periodStart: "asc" }, { createdAt: "asc" }],
+    });
+    if (!plans.length) return { months: [], repeatOver: [] };
+    // Keep one plan per month (the latest written), then ask for the spending those months cover.
+    const byStart = new Map<string, (typeof plans)[number]>();
+    for (const p of plans) byStart.set(dayOf(p.periodStart), p);
+    const inputs = [...byStart.values()].map((p) => ({
+      periodStart: dayOf(p.periodStart),
+      expectedDays: p.expectedDays,
+      expectedIncome: Number(p.expectedIncome),
+      savingsTarget: Number(p.savingsTarget),
+      lines: p.lines.map((l) => ({ category: l.category, limit: Number(l.limitAmount) })),
+    }));
+    const txns = await ctx.db.statementTransaction.findMany({
+      where: { organisationId: ctx.organisationId, isExcluded: false, date: { gte: dateOf(inputs[0].periodStart) } },
+      select: { date: true, type: true, amount: true, category: true },
+    });
+    return buildHistory(
+      inputs,
+      txns.map((t) => ({ date: dayOf(t.date), type: t.type as "DEBIT" | "CREDIT", category: t.category, amount: Number(t.amount) }))
+    );
   }),
 
   /** Ask the model for a plan from the user's instructions. Saved as a DRAFT only. */
