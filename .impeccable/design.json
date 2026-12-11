@@ -38,6 +38,16 @@
         "role": "neutral",
         "displayName": "Obsidian",
         "canonical": "hsl(222 35% 8%)"
+      },
+      "amber-text": {
+        "role": "tertiary",
+        "displayName": "Amber (text)",
+        "canonical": "#7A5C14"
+      },
+      "red-text": {
+        "role": "tertiary",
+        "displayName": "Red (text)",
+        "canonical": "#A63F3F"
       }
     },
     "typographyMeta": {
@@ -183,14 +193,18 @@
       "Do use white cards with the hairline-plus-ambient shadow on the cream canvas.",
       "Do use 14px radius on controls and 18px on cards, and step radii down for nested items.",
       "Do honour prefers-reduced-motion; arrival rise-ins are the only entrance motion.",
-      "Do say plainly when data stays local and when the AI is only proposing."
+      "Do say plainly when data stays local and when the AI is only proposing.",
+      "Do keep all text at 12px or larger and secondary text at 4.5:1 contrast; use the amber-text and red-text twins for coloured text.",
+      "Do give every icon-only button an aria-label."
     ],
     "donts": [
       "Don't introduce a second brand colour, gradients on cards, or glowing shadows.",
       "Don't use cool-grey borders on the cream canvas; use the warm rule colour.",
       "Don't colour a figure red or amber unless it carries status.",
       "Don't apply changes from the AI without an approval step in the UI.",
-      "Don't fetch fonts or assets from the network; they ship with the app."
+      "Don't fetch fonts or assets from the network; they ship with the app.",
+      "Don't fade text with opacity to make it secondary; use the slate token as is.",
+      "Don't add a dark theme or dark: variants; the app is light only."
     ]
   }
 }

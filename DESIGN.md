@@ -16,6 +16,13 @@ colors:
   obsidian-raised: "#161D2D"
   obsidian-text: "#BCC3D2"
   nav-blue: "#5382EA"
+  amber-text: "#7A5C14"
+  red-text: "#A63F3F"
+  chart-forest: "#2E8B57"
+  chart-gold: "#D4A854"
+  chart-slate: "#5B7F95"
+  chart-plum: "#8C6BA8"
+  chart-rest: "#B8B5AC"
 typography:
   display:
     fontFamily: "Fraunces, ui-serif, Georgia, serif"
@@ -137,6 +144,9 @@ The app is light only: there is no dark palette or theme toggle.
 
 Amber and red as **text** use darker twins so they pass 4.5:1: Watch Amber text #7A5C14, Alert Red text #A63F3F (via `textTone` in `app/(app)/budgets/_components/types.ts`). The lighter values stay for fills, bars and chips.
 
+### Chart palette
+Category charts cycle through Ledger Green, Watch Amber, Sage, Alert Red, then **Chart Forest** (#2E8B57), **Chart Gold** (#D4A854), **Chart Slate** (#5B7F95) and **Chart Plum** (#8C6BA8). Small remaining categories fold into **Chart Rest** (#B8B5AC). Chart tick labels are 12px Slate Note.
+
 ### Named Rules
 **The One Green Rule.** Ledger Green is the only accent. Amber and red mean status, never decoration.
 **The Warm Edge Rule.** Borders and dividers use the warm rule colour (#E4E1D8). No cool grey lines on cream.
@@ -161,7 +171,7 @@ Amber and red as **text** use darker twins so they pass 4.5:1: Watch Amber text 
 
 ## Layout
 
-Fixed 232px obsidian sidebar on the left; the cream canvas scrolls beside it. Pages use a page header (title, one-line description, optional action) over a content column of cards, capped around 64-80rem with 32px side padding and 24px between blocks. KPI rows use a 1/2/4-column grid; analytical cards use 2-3 column grids that collapse to one on narrow windows. Spacing runs on a 4px base (8, 16, 24, 32). The desktop shell reserves a transparent drag strip at the top of the window on macOS. Responsive padding is currently fixed on some pages and is a known gap on narrow widths.
+Fixed 232px obsidian sidebar (a mobile header replaces it below the `md` breakpoint) on the left; the cream canvas scrolls beside it. Pages use a page header (title, one-line description, optional action) over a content column of cards, capped around 64-80rem with 32px side padding and 24px between blocks. KPI rows use a 1/2/4-column grid; analytical cards use 2-3 column grids that collapse to one on narrow windows. Spacing runs on a 4px base (8, 16, 24, 32). The desktop shell reserves a transparent drag strip at the top of the window on macOS. Page padding is 16px on narrow windows and 32px from `md` up. The chat panel is 400x600 but never larger than the viewport minus 32px. On touch screens (`pointer: coarse`) buttons and inputs grow to 44px.
 
 ## Elevation & Depth
 
@@ -218,6 +228,8 @@ A side panel for the AI assistant. Proposed changes appear as Approve / Reject c
 - **Do** keep Ledger Green as the only accent and use amber (#C9A86A) and red (#C05151) only for status.
 - **Do** use white cards with the hairline-plus-ambient shadow on the cream canvas.
 - **Do** use 14px radius on controls and 18px on cards, and step radii down for nested items.
+- **Do** keep all text at 12px or larger and secondary text at 4.5:1 contrast; use the amber-text and red-text twins for coloured text.
+- **Do** give every icon-only button an `aria-label`.
 - **Do** honour `prefers-reduced-motion`; arrival rise-ins are the only entrance motion.
 - **Do** say plainly when data stays local and when the AI is only proposing.
 
@@ -226,4 +238,6 @@ A side panel for the AI assistant. Proposed changes appear as Approve / Reject c
 - **Don't** use cool-grey borders on the cream canvas; use the warm rule colour.
 - **Don't** colour a figure red or amber unless it carries status.
 - **Don't** apply changes from the AI without an approval step in the UI.
+- **Don't** fade text with opacity (`text-muted-foreground/60`) to make it secondary; use the slate token as is.
+- **Don't** add a dark theme or `dark:` variants; the app is light only.
 - **Don't** fetch fonts or assets from the network; they ship with the app.
