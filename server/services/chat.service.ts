@@ -19,6 +19,7 @@ import {
   localToday,
 } from "./pf-cycle.service";
 import { buildActionCatalog, findAppAction, runAppAction } from "./chat-actions";
+import { planBudgetView, setPlanLine } from "./budget-plan-chat";
 import { formatActionEvents, stripStatusLines } from "./chat-approval";
 
 export interface ToolCall {
@@ -323,6 +324,12 @@ async function toolSetBudget(
       error: "category and a positive limitAmount are required",
     };
   }
+  const planned = await setPlanLine(db, organisationId, {
+    category,
+    limitAmount,
+    period: args.period as string | undefined,
+  });
+  if (planned) return { tool: "set_budget", success: true, data: planned };
   const name = (args.name as string | undefined) ?? category;
   const period = (
     ["WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY"].includes(args.period as string)
@@ -372,12 +379,12 @@ async function toolSetBudgets(
     return { tool: "set_budgets", success: false, error: "budgets array is required" };
   }
 
-  const results: Array<{ category: string; limitAmount: number; action: string }> = [];
+  const results: Array<{ category: string; limitAmount: number; action: string; was?: number | null; warning?: string }> = [];
   for (const item of list) {
     const r = await toolSetBudget(db, organisationId, item as Record<string, unknown>);
     if (r.success && r.data) {
-      const d = r.data as { category: string; limitAmount: number; action: string };
-      results.push({ category: d.category, limitAmount: d.limitAmount, action: d.action });
+      const d = r.data as { category: string; limitAmount: number; action: string; was?: number | null; warning?: string };
+      results.push({ category: d.category, limitAmount: d.limitAmount, action: d.action, was: d.was, warning: d.warning });
     }
   }
   return { tool: "set_budgets", success: true, data: { saved: results.length, budgets: results } };
@@ -451,6 +458,9 @@ async function toolAddPfTransaction(
 }
 
 async function toolListBudgets(db: PrismaClient, organisationId: string): Promise<ToolResult> {
+  // The active budget plan is what the Budgets page shows; use it when there is one.
+  const view = await planBudgetView(db, organisationId);
+  if (view) return { tool: "list_budgets", success: true, data: view };
   // Same numbers as the Budgets page: each budget's own period, counting
   // both Personal Finance spending and business expenses.
   const now = new Date();
@@ -848,6 +858,7 @@ export async function buildFinanceSnapshot(
   const budgetRows =
     (budgets.data as { budgets: { category: string; limit: number; spent: number; remaining: number; period: string }[] })
       ?.budgets ?? [];
+  const planInfo = (budgets.data as { plan?: { expectedIncome: number; savingsTarget: number; totalPlanned: number; unallocated: number; daysLeft: number } })?.plan;
   const lines = [
     `Snapshot of the user's CURRENT month (${open.from} to ${today}), in ${currency}. Use these exact numbers; for anything older or more specific, look it up with an action.`,
     `Income so far: ${n(income)}. Spent so far: ${n(spent)}. Net: ${n(income - spent)}.${income > 0 ? ` Savings rate (net / income): ${Math.round(((income - spent) / income) * 100)}%.` : ""}`,
@@ -859,6 +870,9 @@ export async function buildFinanceSnapshot(
           .map((b) => `${b.category} ${b.spent} of ${b.limit} ${b.period.toLowerCase()} (${b.limit > 0 ? Math.round((b.spent / b.limit) * 100) : 0}% used, ${b.remaining} left — ${b.spent > b.limit ? "OVER" : b.spent >= b.limit * 0.8 ? "CLOSE to the limit" : "on track"})`)
           .join("; ")}.`
       : "No budgets set.",
+    planInfo
+      ? `Budget plan: expected income ${planInfo.expectedIncome}, savings target ${planInfo.savingsTarget}, limits total ${planInfo.totalPlanned}, ${planInfo.unallocated} unallocated, ${planInfo.daysLeft} days left in the month.`
+      : "",
     recent.length
       ? `Latest transactions: ${recent
           .map((t) => `${dayOf(t.date)} ${t.merchantName} ${t.type === "CREDIT" ? "+" : "-"}${n(t.amount)} [${t.category}]`)

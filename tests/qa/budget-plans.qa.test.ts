@@ -3,6 +3,7 @@
 // runs against a real Postgres.
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { db, iso, newUser, today, type QaUser } from "./harness";
+import { executeToolCall } from "@/server/services/chat.service";
 import { addDays, localToday } from "@/server/services/pf-cycle.service";
 
 const model = vi.hoisted(() => ({ next: [] as unknown[], calls: [] as { system: string; user: string }[], fail: null as string | null }));
@@ -245,5 +246,33 @@ describe("rolling over, importing and isolation", () => {
     ).rejects.toThrow(/not found/i);
     await other.api.budgetPlans.discardDraft({ id: draft.id });
     expect((await other.api.budgetPlans.current()).draft).toBeNull();
+  });
+});
+
+describe("chat reads and edits the active plan", () => {
+  it("list_budgets shows the plan's lines and spend; set_budget changes the plan line", async () => {
+    const me = await newUser({ currency: "USD" });
+    model.next = [PLAN];
+    const { draft } = await me.api.budgetPlans.generate({ instructions: "x" });
+    await me.api.budgetPlans.activate({ id: draft.id });
+    await me.api.statementTransactions.create({
+      date: iso(today()), description: "Mart", merchantName: "Mart", amount: 120, type: "DEBIT", category: "Groceries",
+    });
+    const run = (tool: string, args: Record<string, unknown> = {}) =>
+      executeToolCall(db, me.orgId, me.userId, { tool, args });
+
+    const list = await run("list_budgets");
+    const data = list.data as { budgets: { category: string; limit: number; spent: number }[]; plan: { expectedIncome: number } };
+    expect(data.plan.expectedIncome).toBe(3000);
+    expect(data.budgets.find((b) => b.category === "Groceries")).toMatchObject({ limit: 500, spent: 120 });
+
+    const set = await run("set_budget", { category: "groceries", limitAmount: 450 });
+    expect(set.success).toBe(true);
+    expect(set.data).toMatchObject({ category: "Groceries", limitAmount: 450, action: "updated", was: 500 });
+    const cur = await me.api.budgetPlans.current();
+    expect(cur.active!.lines.find((l) => l.category === "Groceries")!.limit).toBe(450);
+
+    const over = await run("set_budget", { category: "Travel", limitAmount: 5000 });
+    expect((over.data as { warning?: string }).warning).toMatch(/more than income minus savings/);
   });
 });
