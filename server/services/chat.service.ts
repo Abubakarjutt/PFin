@@ -10,7 +10,14 @@ import { CATEGORY_NAMES } from "@/lib/categories";
 import { createManualPfTransaction, findActiveGoal } from "./pf-transaction.service";
 import { ownPfCategories, resolvePfCategory } from "./pf-categories.service";
 import { getSpentForCategory, periodFrom } from "./easyfinance.service";
-import { budgetPeriodStart, closedMonthFor, dayOf } from "./pf-cycle.service";
+import {
+  budgetPeriodStart,
+  closedMonthFor,
+  dateOf,
+  dayOf,
+  listPeriods,
+  localToday,
+} from "./pf-cycle.service";
 import { buildActionCatalog, findAppAction, runAppAction } from "./chat-actions";
 import { formatActionEvents, stripStatusLines } from "./chat-approval";
 
@@ -108,6 +115,8 @@ export function buildSystemPrompt(
     pfCategories?: string[];
     /** Active savings goals' names. */
     goals?: string[];
+    /** Current-month numbers (see buildFinanceSnapshot). */
+    snapshot?: string;
   },
   nonce: string,
   actionCatalog?: string,
@@ -131,7 +140,7 @@ export function buildSystemPrompt(
 
   const prompt = `You are a personal finance assistant for "${orgContext.orgName}". Currency: ${orgContext.currency}. Today's date: ${today}.
 Personal finance — the user's own categories (from their budgets; prefer these when one fits, so the budget counts the transaction): ${orgContext.pfCategories?.length ? orgContext.pfCategories.join(", ") : "none"}. Active savings goals: ${orgContext.goals?.length ? orgContext.goals.join(", ") : "none"}.
-${APP_UI_GUIDE}
+${orgContext.snapshot ? `\n${orgContext.snapshot}\nAnswer questions about this month directly from the snapshot, quoting the actual numbers (amounts, % used, what is over or close to its limit). When asked how budgets are going, list EVERY budget with its spent / limit and its status, e.g. "Groceries: 146.50 of 200 (73%) — on track". Never answer with only a general remark.\n` : ""}${APP_UI_GUIDE}
 ${toolDefs}${
     actionCatalog
       ? `
@@ -438,6 +447,8 @@ async function toolListBudgets(db: PrismaClient, organisationId: string): Promis
   // Same numbers as the Budgets page: each budget's own period, counting
   // both Personal Finance spending and business expenses.
   const now = new Date();
+  // Rows are dated at UTC midnight of the user's LOCAL day: count through its end.
+  const until = new Date(dateOf(localToday()).getTime() + 86_400_000 - 1);
   const budgets = await db.budget.findMany({
     where: { organisationId, isArchived: false },
     orderBy: { createdAt: "asc" },
@@ -448,7 +459,7 @@ async function toolListBudgets(db: PrismaClient, organisationId: string): Promis
   const result = await Promise.all(
     budgets.map(async (b) => {
       const from = b.period === "MONTHLY" ? monthStart : periodFrom(b.period, now);
-      const spent = await getSpentForCategory(db, organisationId, b.category, from, now);
+      const spent = await getSpentForCategory(db, organisationId, b.category, from, until);
       const limit = Number(b.limitAmount);
       return {
         category: b.category,
@@ -785,6 +796,71 @@ async function toolListWatchlists(db: PrismaClient, organisationId: string): Pro
   };
 }
 
+/**
+ * The user's numbers for the current pay month, written into the prompt so
+ * "how much did I spend on food?" is answered from real data rather than
+ * guessed (small local models often skip the lookup).
+ */
+export async function buildFinanceSnapshot(
+  db: PrismaClient,
+  organisationId: string,
+  currency: string
+): Promise<string> {
+  const today = localToday();
+  const periods = await listPeriods(db, organisationId, today);
+  const open = periods.find((p) => p.kind === "open") ?? periods[0];
+  if (!open) return "";
+  const where = {
+    organisationId,
+    isExcluded: false,
+    date: { gte: dateOf(open.from), lte: dateOf(today) },
+  };
+  const [byTypeCat, recent, budgets] = await Promise.all([
+    db.statementTransaction.groupBy({
+      by: ["type", "category"],
+      where,
+      _sum: { amount: true },
+      _count: { id: true },
+    }),
+    db.statementTransaction.findMany({ where, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 8 }),
+    toolListBudgets(db, organisationId),
+  ]);
+  const n = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
+  let income = 0;
+  let spent = 0;
+  const cats: { category: string; total: number; count: number }[] = [];
+  for (const r of byTypeCat) {
+    const total = n(r._sum.amount);
+    if (r.type === "CREDIT") income += total;
+    else {
+      spent += total;
+      cats.push({ category: r.category, total, count: r._count.id });
+    }
+  }
+  cats.sort((a, b) => b.total - a.total);
+  const budgetRows =
+    (budgets.data as { budgets: { category: string; limit: number; spent: number; remaining: number; period: string }[] })
+      ?.budgets ?? [];
+  const lines = [
+    `Snapshot of the user's CURRENT month (${open.from} to ${today}), in ${currency}. Use these exact numbers; for anything older or more specific, look it up with an action.`,
+    `Income so far: ${n(income)}. Spent so far: ${n(spent)}. Net: ${n(income - spent)}.`,
+    cats.length
+      ? `Spending by category: ${cats.slice(0, 15).map((c) => `${c.category} ${c.total} (${c.count})`).join("; ")}.`
+      : "No spending recorded this month.",
+    budgetRows.length
+      ? `Budgets: ${budgetRows
+          .map((b) => `${b.category} ${b.spent} of ${b.limit} ${b.period.toLowerCase()} (${b.limit > 0 ? Math.round((b.spent / b.limit) * 100) : 0}% used, ${b.remaining} left — ${b.spent > b.limit ? "OVER" : b.spent >= b.limit * 0.8 ? "CLOSE to the limit" : "on track"})`)
+          .join("; ")}.`
+      : "No budgets set.",
+    recent.length
+      ? `Latest transactions: ${recent
+          .map((t) => `${dayOf(t.date)} ${t.merchantName} ${t.type === "CREDIT" ? "+" : "-"}${n(t.amount)} [${t.category}]`)
+          .join("; ")}.`
+      : "",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
 export async function buildChatMessages(
   db: PrismaClient,
   params: {
@@ -833,12 +909,16 @@ export async function buildChatMessages(
   const last = history[history.length - 1];
   if (params.userMessage !== undefined && last?.role === "user") history.pop();
 
+  const snapshot = await buildFinanceSnapshot(db, params.organisationId, org.currency).catch(
+    () => ""
+  );
   const systemPrompt = buildSystemPrompt(
     {
       orgName: org.name,
       currency: org.currency,
       pfCategories,
       goals,
+      snapshot,
     },
     nonce,
     buildActionCatalog(),

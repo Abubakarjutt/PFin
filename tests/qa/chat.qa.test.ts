@@ -140,6 +140,28 @@ beforeEach(() => {
   signedIn = u.userId;
 });
 
+describe("grounding", () => {
+  it("puts this month's real numbers in the prompt so answers aren't guessed", async () => {
+    const me = await newUser({ currency: "USD" });
+    signedIn = me.userId;
+    await me.api.statementTransactions.create({
+      date: localDateString(),
+      description: "Snapshot Mart",
+      merchantName: "Snapshot Mart",
+      amount: 123.45,
+      type: "DEBIT",
+      category: "Groceries",
+    });
+    await me.api.budgets.create({ name: "Food", category: "Groceries", limitAmount: 200 });
+    script.push(() => "You spent 123.45 on groceries.");
+    await send({ message: "How much on groceries?" });
+    const system = seen[0]![0]!.content;
+    expect(system).toMatch(/Spent so far: 123\.45/);
+    expect(system).toMatch(/Groceries 123\.45/);
+    expect(system).toMatch(/Groceries 123\.45 of 200 monthly \(62% used, 76\.55 left — on track\)/);
+  });
+});
+
 describe("approval cards for every change", () => {
   it("an expense dated in a closed month says so before Approve and after", async () => {
     const me = await newUser();

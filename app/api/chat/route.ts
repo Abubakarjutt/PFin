@@ -172,10 +172,37 @@ async function runGemini(params: {
 
 // ── Ollama provider (local Gemma) ──────────────────────────────────────────────
 
+// A small local model sometimes emits broken tool-call JSON (Ollama answers 500
+// "invalid arguments ... repair failed") or an empty reply. Both are chance
+// failures: ask again before giving up.
+const OLLAMA_ATTEMPTS = 3;
+const isRetryableOllamaError = (e: unknown) =>
+  e instanceof Error && /invalid arguments|repair failed|unexpected end of JSON/i.test(e.message);
+
 async function runOllama(params: {
   systemMsg?: { role: string; content: string };
   chatMsgs: ChatMsg[];
 }): Promise<ProviderTurn> {
+  let last: ProviderTurn | undefined;
+  for (let attempt = 1; attempt <= OLLAMA_ATTEMPTS; attempt++) {
+    try {
+      last = await runOllamaOnce(params, attempt);
+    } catch (e) {
+      if (attempt < OLLAMA_ATTEMPTS && isRetryableOllamaError(e)) continue;
+      throw e;
+    }
+    if (last.text || last.toolCalls?.length) return last;
+  }
+  return last!;
+}
+
+async function runOllamaOnce(
+  params: {
+    systemMsg?: { role: string; content: string };
+    chatMsgs: ChatMsg[];
+  },
+  attempt = 1
+): Promise<ProviderTurn> {
   const { systemMsg, chatMsgs } = params;
 
   // Ollama's /api/chat uses system/user/assistant/tool roles directly.
@@ -200,7 +227,8 @@ async function runOllama(params: {
       messages,
       tools: [ACTION_TOOL],
       stream: false,
-      options: { temperature: 0.2, num_predict: 8192 },
+      // More variety on a retry, so it doesn't repeat the same broken output.
+      options: { temperature: attempt === 1 ? 0.2 : 0.5, num_predict: 8192 },
     }),
     signal: AbortSignal.timeout(180000),
   }).catch(() => {
@@ -239,9 +267,7 @@ async function runOllama(params: {
   const text = (json.message?.content ?? "").trim();
   const rawCalls = json.message?.tool_calls ?? [];
   const toolCalls = fromNativeToolCalls(rawCalls);
-  if (!text && toolCalls.length === 0) {
-    return { text: "I'm sorry, I wasn't able to generate a response. Please try again." };
-  }
+  if (!text && toolCalls.length === 0) return { text: "" };
   return {
     text,
     toolCalls,
@@ -300,6 +326,7 @@ async function runAgentLoop(params: {
   const handled = new Set<string>(params.alreadyDone ?? []);
   let text = "";
   let corrected = false;
+  let nudged = false;
   // Right after the user approved a card, "recorded ✓" is true — the app
   // saved it — so it must not be corrected or labelled "Nothing was changed".
   const approvedThisTurn = (params.alreadyDone?.length ?? 0) > 0;
@@ -334,6 +361,17 @@ async function runAgentLoop(params: {
       });
 
     if (fresh.length === 0) {
+      // The model read data (or was silent) and said nothing: ask for the answer once.
+      if (!text && !nudged && proposals.length === 0 && round < MAX_AGENT_ROUNDS) {
+        nudged = true;
+        msgs.push(assistantMsg.content ? assistantMsg : { role: "assistant", content: "(no answer yet)" });
+        msgs.push({
+          role: "user",
+          content:
+            "Answer the user's question now in one or two plain sentences, using the data above and the snapshot in your instructions.",
+        });
+        continue;
+      }
       // "✓ Expense recorded" with no ACTION line is how a transaction went
       // missing — give the model one chance to actually make the call.
       if (
@@ -390,6 +428,8 @@ async function runAgentLoop(params: {
 
   // Only the app may say something was done.
   text = stripStatusLines(text);
+  if (!text && proposals.length === 0)
+    text = "I couldn't come up with an answer to that. Try rephrasing, or ask about a specific category or month.";
   if (proposals.length > 0) {
     if (!text || claimsUnbackedAction(text)) {
       text =

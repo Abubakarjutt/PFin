@@ -4,6 +4,7 @@
 // ids and answer questions.
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { executeToolCall, localDateString, NAMED_TOOLS, resolvePfCategory } from "./chat.service";
+import { guessPfCategory, resolveBudgetCategory } from "./pf-categories.service";
 import type { ToolCall, ToolResult } from "./chat.service";
 import { coerceInput, findAppAction } from "./chat-actions";
 import { closedMonthFor, closedMonthWarning } from "./pf-cycle.service";
@@ -75,8 +76,31 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
       args: {
         ...call.args,
         type: kind === "INCOME" || kind === "CREDIT" ? "INCOME" : "EXPENSE",
-        category: resolvePfCategory(call.args.category, ownCategories),
+        category: (() => {
+          const c = resolvePfCategory(call.args.category, ownCategories);
+          if (c !== "Other") return c;
+          // The model gave nothing usable: read it off the merchant/description.
+          return guessPfCategory(call.args.merchantName, call.args.description) ?? "Other";
+        })(),
         date: (call.args.date as string | undefined) || localDateString(),
+      },
+    };
+  }
+  if (call.tool === "set_budget") {
+    return {
+      tool: call.tool,
+      args: { ...call.args, category: resolveBudgetCategory(call.args.category, ownCategories) },
+    };
+  }
+  if (call.tool === "set_budgets" && Array.isArray(call.args.budgets)) {
+    return {
+      tool: call.tool,
+      args: {
+        ...call.args,
+        budgets: (call.args.budgets as Record<string, unknown>[]).map((b) => ({
+          ...b,
+          category: resolveBudgetCategory(b?.category, ownCategories),
+        })),
       },
     };
   }
@@ -376,7 +400,7 @@ export function formatActionEvents(
 // A reply that says something was done ("I've recorded…", "✓ Expense
 // recorded") when no action was actually taken this turn.
 const DONE_VERBS =
-  /\b(recorded|added|created|saved|logged|updated|deleted|removed|voided|archived|paid|sent|moved|changed|contributed|scheduled|set up|marked|posted|approved|transferred)\b/i;
+  /\b(recorded|added|created|saved|logged|updated|deleted|removed|voided|archived|paid|sent|moved|changed|contributed|scheduled|set up|marked|posted|approved|transferred|set|adjusted|increased|decreased|raised|lowered|renamed|configured)\b/i;
 const DONE_MARKERS =
   /\b(I've|I have|has been|have been|was|were|is now|are now|successfully|done)\b/i;
 
