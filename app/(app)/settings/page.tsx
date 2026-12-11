@@ -51,13 +51,13 @@ export default async function SettingsPage() {
             </div>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-muted-foreground mb-0.5 text-[10px] font-bold tracking-[0.08em] uppercase">
+                <dt className="text-muted-foreground mb-0.5 text-xs font-bold tracking-[0.08em] uppercase">
                   Name
                 </dt>
                 <dd className="text-foreground">{user.name ?? "—"}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground mb-0.5 text-[10px] font-bold tracking-[0.08em] uppercase">
+                <dt className="text-muted-foreground mb-0.5 text-xs font-bold tracking-[0.08em] uppercase">
                   Email
                 </dt>
                 <dd className="text-foreground">{user.email}</dd>
@@ -75,13 +75,13 @@ export default async function SettingsPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 text-sm">
               <div>
-                <dt className="text-muted-foreground mb-0.5 text-[10px] font-bold tracking-[0.08em] uppercase">
+                <dt className="text-muted-foreground mb-0.5 text-xs font-bold tracking-[0.08em] uppercase">
                   Name
                 </dt>
                 <dd className="text-foreground">{user.organisation?.name}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground mb-1.5 text-[10px] font-bold tracking-[0.08em] uppercase">
+                <dt className="text-muted-foreground mb-1.5 text-xs font-bold tracking-[0.08em] uppercase">
                   Currency
                 </dt>
                 <CurrencyPicker />
@@ -117,7 +117,7 @@ export default async function SettingsPage() {
               <div className="flex items-center gap-2">
                 <h2 className="font-semibold">Billing &amp; Subscription</h2>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase ${tierColor}`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-bold tracking-[0.06em] uppercase ${tierColor}`}
                 >
                   {tierLabel}
                 </span>

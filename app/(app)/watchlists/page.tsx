@@ -96,7 +96,7 @@ export default function WatchlistsPage() {
                       ? <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" />
                       : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
                     {!w.isActive && (
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Paused</span>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Paused</span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">{w.category} · {w.period.charAt(0) + w.period.slice(1).toLowerCase()}</p>

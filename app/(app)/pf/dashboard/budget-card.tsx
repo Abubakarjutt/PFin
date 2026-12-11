@@ -26,12 +26,12 @@ export function BudgetCard({ currency }: { currency: string }) {
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-foreground font-serif text-base font-medium">Budget</h2>
-          <p className="text-muted-foreground mt-0.5 text-[11px]">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             Day {t.dayNumber} of {t.expectedDays} · {t.daysLeft} days left
           </p>
         </div>
         <span
-          className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+          className="rounded-full px-2.5 py-1 text-xs font-semibold"
           style={{ background: `${color(t.status)}1f`, color: textTone(color(t.status)) }}
         >
           {label[t.status]}

@@ -35,7 +35,7 @@ export function TaxSectionRow({ section, currency, onClick }: Props) {
     >
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate" style={{ color: "#0F1117" }}>{section.label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "#9CA3AF" }}>{section.reference}</p>
+        <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>{section.reference}</p>
       </div>
       <div className="text-right flex-shrink-0">
         <p
@@ -45,7 +45,7 @@ export function TaxSectionRow({ section, currency, onClick }: Props) {
           {hasData ? fmt(section.total) : "—"}
         </p>
         {hasData && (
-          <p className="text-xs" style={{ color: "#9CA3AF" }}>
+          <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
             {section.transactionCount} txn{section.transactionCount !== 1 ? "s" : ""}
           </p>
         )}

@@ -55,7 +55,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
             <SheetTitle className="text-base font-semibold" style={{ color: "#0F1117" }}>
               {section?.label ?? ""}
             </SheetTitle>
-            <p className="text-xs mt-0.5" style={{ color: "#9CA3AF" }}>
+            <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
               {section?.reference} · FY {fiscalYear}
             </p>
           </div>
@@ -73,10 +73,10 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
 
         <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
           {isLoading && (
-            <p className="text-sm text-center py-8" style={{ color: "#9CA3AF" }}>Loading…</p>
+            <p className="text-sm text-center py-8" style={{ color: "hsl(var(--muted-foreground))" }}>Loading…</p>
           )}
           {!isLoading && data?.items.length === 0 && (
-            <p className="text-sm text-center py-8" style={{ color: "#9CA3AF" }}>
+            <p className="text-sm text-center py-8" style={{ color: "hsl(var(--muted-foreground))" }}>
               No transactions in this section for FY {fiscalYear}.
             </p>
           )}
@@ -95,7 +95,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate" style={{ color: "#0F1117" }}>{txn.merchantName}</p>
-                  <p className="text-xs" style={{ color: "#9CA3AF" }}>{dateStr} · {txn.category}</p>
+                  <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>{dateStr} · {txn.category}</p>
                 </div>
                 <span
                   className="text-sm font-semibold tabular-nums shrink-0"

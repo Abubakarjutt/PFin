@@ -97,14 +97,14 @@ export function Sidebar({
           display: flex; align-items: center; gap: 10px; width: 100%;
           border-radius: 9px; padding: 9px 12px;
           font-size: 13.5px; font-weight: 500;
-          color: rgba(235,245,240,0.45);
+          color: rgba(235,245,240,0.65);
           transition: background 0.15s, color 0.15s;
           border: none; cursor: pointer; background: transparent;
         }
         .sb-signout:hover { background: rgba(235,245,240,0.06); color: rgba(235,245,240,0.85); }
         .sb-section {
-          font-size: 10px; font-weight: 700; text-transform: uppercase;
-          letter-spacing: 0.15em; color: rgba(235,245,240,0.32);
+          font-size: 12px; font-weight: 700; text-transform: uppercase;
+          letter-spacing: 0.12em; color: rgba(235,245,240,0.6);
           padding: 0 12px; margin-bottom: 4px;
         }
       `}</style>
@@ -180,11 +180,11 @@ export function Sidebar({
               </p>
               <p
                 style={{
-                  fontSize: 9,
+                  fontSize: 12,
                   fontWeight: 700,
                   textTransform: "uppercase",
-                  letterSpacing: "0.18em",
-                  color: "rgba(201,168,106,0.75)",
+                  letterSpacing: "0.12em",
+                  color: "rgba(201,168,106,0.9)",
                   marginTop: 2,
                 }}
               >
@@ -258,7 +258,7 @@ export function Sidebar({
                 >
                   Demo data active
                 </p>
-                <p className="mt-0.5 text-[10px]" style={{ color: "rgba(201,168,106,0.65)" }}>
+                <p className="mt-0.5 text-xs" style={{ color: "rgba(201,168,106,0.65)" }}>
                   Import a statement to switch to real data
                 </p>
               </div>

@@ -14,7 +14,7 @@ import { formatCurrency } from "@/lib/utils";
 const STATUS_STYLE: Record<string, React.CSSProperties> = {
   ACTIVE:    { color: "#1A6644",  background: "rgba(26,102,68,0.08)",   border: "1px solid rgba(26,102,68,0.2)" },
   COMPLETED: { color: "#2E7D52",  background: "rgba(147,196,174,0.15)", border: "1px solid rgba(147,196,174,0.35)" },
-  CANCELLED: { color: "#9CA3AF",  background: "rgba(156,163,175,0.08)", border: "1px solid rgba(156,163,175,0.2)" },
+  CANCELLED: { color: "hsl(var(--muted-foreground))",  background: "rgba(156,163,175,0.08)", border: "1px solid rgba(156,163,175,0.2)" },
 };
 
 export default function GoalsPage() {
@@ -86,7 +86,7 @@ export default function GoalsPage() {
               className="rounded-2xl bg-white p-5"
               style={{ boxShadow: "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)" }}
             >
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
               <p className="font-serif text-2xl font-medium tabular-nums mt-2 text-foreground">{c.value}</p>
             </div>
           ))}
@@ -129,7 +129,7 @@ export default function GoalsPage() {
                   )}
                 </div>
                 <span
-                  className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                  className="text-xs font-bold px-1.5 py-0.5 rounded"
                   style={STATUS_STYLE[g.status] ?? {}}
                 >
                   {g.status}

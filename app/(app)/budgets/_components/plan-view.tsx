@@ -10,7 +10,7 @@ const statusText = { ON_TRACK: "On track", WATCH: "Watch", OVER: "Over" } as con
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
     <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
-      <p className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">{label}</p>
+      <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{label}</p>
       <p className="mt-1.5 font-serif text-2xl" style={tone ? { color: textTone(tone) } : undefined}>
         {value}
       </p>
@@ -97,17 +97,17 @@ export function PlanView({ plan, tracking, currency }: { plan: Plan; tracking: T
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{l.category}</span>
-                    <span className="text-muted-foreground rounded-full border px-2 py-0.5 text-[10px]">
+                    <span className="text-muted-foreground rounded-full border px-2 py-0.5 text-xs">
                       {TIER_LABEL[l.tier]}
                     </span>
                     <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                      className="rounded-full px-2 py-0.5 text-xs font-medium"
                       style={{ background: `${color}1A`, color: textTone(color) }}
                     >
                       {statusText[l.status]}
                     </span>
                     {l.overFrequency && (
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${COLORS.red}1A`, color: textTone(COLORS.red) }}>
+                      <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: `${COLORS.red}1A`, color: textTone(COLORS.red) }}>
                         {l.perWeek}×/week · cap {l.maxPerWeek}
                       </span>
                     )}

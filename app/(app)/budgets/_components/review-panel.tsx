@@ -73,7 +73,7 @@ export function ReviewPanel({
                       <span className="text-muted-foreground text-xs">
                         {a.kind === "merchant" ? `in ${a.category}` : "category"}
                       </span>
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${v.color}1A`, color: textTone(v.color) }}>
+                      <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: `${v.color}1A`, color: textTone(v.color) }}>
                         {v.label}
                       </span>
                     </div>

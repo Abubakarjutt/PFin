@@ -115,7 +115,7 @@ function stripToolCalls(text: string): string {
 function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-1.5 py-0 text-[10px] font-medium capitalize ${STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600"}`}
+      className={`inline-flex items-center rounded-full px-1.5 py-0 text-xs font-medium capitalize ${STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600"}`}
     >
       {status.toLowerCase()}
     </span>
@@ -226,7 +226,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
             {lines.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_72px] items-center gap-2 text-violet-800">
                 <span className="truncate text-violet-700/80">{l.account}</span>
-                <span className="text-right text-[10px] font-medium tabular-nums">
+                <span className="text-right text-xs font-medium tabular-nums">
                   {l.debit ? `DR ${fmt(l.debit)}` : `CR ${fmt(l.credit)}`}
                 </span>
               </div>
@@ -292,7 +292,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
         </div>
         <div className="space-y-1 px-3.5 py-3 text-orange-800">
           <p className="font-medium">{ref}</p>
-          <p className="text-[10px] text-orange-700/60">
+          <p className="text-xs text-orange-700/60">
             A reversal journal entry has been created.
           </p>
         </div>
@@ -350,7 +350,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <p className="text-slate-500">{action}</p>
         </div>
         <span
-          className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${typeColor}`}
+          className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${typeColor}`}
         >
           {(d?.type as string)?.toLowerCase()}
         </span>
@@ -377,7 +377,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <p className="text-slate-500">Account created</p>
         </div>
         <span
-          className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${typeColor}`}
+          className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${typeColor}`}
         >
           {(d?.type as string)?.toLowerCase()}
         </span>
@@ -404,7 +404,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <div className="flex items-center gap-1.5 font-semibold text-blue-800">
             <FileText className="h-3.5 w-3.5" />
             Invoices
-            <span className="text-[10px] font-normal text-blue-500">({items.length})</span>
+            <span className="text-xs font-normal text-blue-500">({items.length})</span>
           </div>
           <Link href="/invoices" className="text-blue-400 transition-colors hover:text-blue-600">
             <ExternalLink className="h-3 w-3" />
@@ -455,7 +455,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <div className="flex items-center gap-1.5 font-semibold text-amber-800">
             <Receipt className="h-3.5 w-3.5" />
             Bills
-            <span className="text-[10px] font-normal text-amber-500">({items.length})</span>
+            <span className="text-xs font-normal text-amber-500">({items.length})</span>
           </div>
           <Link href="/bills" className="text-amber-400 transition-colors hover:text-amber-600">
             <ExternalLink className="h-3 w-3" />
@@ -531,7 +531,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
                 className="grid grid-cols-[1fr_auto_auto] gap-x-3 px-3.5 py-1.5 text-slate-600"
               >
                 <span className="truncate">{l.description}</span>
-                <span className="text-[10px] text-slate-400 tabular-nums">
+                <span className="text-xs text-slate-400 tabular-nums">
                   {l.quantity}×{fmt(l.unitPrice)}
                 </span>
                 <span className="text-right font-medium text-slate-700 tabular-nums">
@@ -546,7 +546,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <div className="text-right">
             <span className="font-bold text-slate-900 tabular-nums">{fmt(total)}</span>
             {isPartial && (
-              <p className="text-[10px] text-amber-600 tabular-nums">
+              <p className="text-xs text-amber-600 tabular-nums">
                 {fmt(outstanding)} outstanding
               </p>
             )}
@@ -571,7 +571,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <Users className="h-3.5 w-3.5" />
             Contacts
-            <span className="text-[10px] font-normal text-slate-400">({items.length})</span>
+            <span className="text-xs font-normal text-slate-400">({items.length})</span>
           </div>
           <Link href="/contacts" className="text-slate-400 transition-colors hover:text-slate-600">
             <ExternalLink className="h-3 w-3" />
@@ -585,7 +585,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
                 {c.email && <p className="truncate text-slate-400">{c.email}</p>}
               </div>
               <span
-                className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${CONTACT_TYPE_COLORS[c.type] ?? "bg-slate-100 text-slate-600"}`}
+                className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${CONTACT_TYPE_COLORS[c.type] ?? "bg-slate-100 text-slate-600"}`}
               >
                 {c.type.toLowerCase()}
               </span>
@@ -609,7 +609,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <BookOpen className="h-3.5 w-3.5" />
             Chart of Accounts
-            <span className="text-[10px] font-normal text-slate-400">({items.length})</span>
+            <span className="text-xs font-normal text-slate-400">({items.length})</span>
           </div>
           <Link href="/accounts" className="text-slate-400 transition-colors hover:text-slate-600">
             <ExternalLink className="h-3 w-3" />
@@ -621,10 +621,10 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
               key={a.code}
               className="grid grid-cols-[40px_1fr_auto] items-center gap-3 px-3.5 py-2"
             >
-              <span className="font-mono text-[10px] text-slate-400">{a.code}</span>
+              <span className="font-mono text-xs text-slate-400">{a.code}</span>
               <span className="truncate font-medium text-slate-800">{a.name}</span>
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${ACCT_TYPE_COLORS[a.type] ?? "bg-slate-100 text-slate-600"}`}
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${ACCT_TYPE_COLORS[a.type] ?? "bg-slate-100 text-slate-600"}`}
               >
                 {a.type.toLowerCase()}
               </span>
@@ -656,7 +656,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
               {d?.name as string}
             </p>
             <span
-              className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${ACCT_TYPE_COLORS[d?.type as string] ?? "bg-slate-100 text-slate-600"}`}
+              className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${ACCT_TYPE_COLORS[d?.type as string] ?? "bg-slate-100 text-slate-600"}`}
             >
               {(d?.type as string)?.toLowerCase()}
             </span>
@@ -687,7 +687,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <Search className="h-3.5 w-3.5" />
             Transactions
-            <span className="text-[10px] font-normal text-slate-400">({items.length})</span>
+            <span className="text-xs font-normal text-slate-400">({items.length})</span>
           </div>
           <Link
             href="/transactions"
@@ -706,13 +706,13 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
               {e.lines.slice(0, 2).map((l, i) => (
                 <div key={i} className="grid grid-cols-[1fr_72px] gap-2 text-slate-500">
                   <span className="truncate">{l.account}</span>
-                  <span className="text-right text-[10px] tabular-nums">
+                  <span className="text-right text-xs tabular-nums">
                     {l.debit ? `DR ${fmt(l.debit)}` : `CR ${fmt(l.credit)}`}
                   </span>
                 </div>
               ))}
               {e.lines.length > 2 && (
-                <p className="text-[10px] text-slate-400">+{e.lines.length - 2} more lines</p>
+                <p className="text-xs text-slate-400">+{e.lines.length - 2} more lines</p>
               )}
             </div>
           ))}
@@ -746,7 +746,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
         <div className="max-h-64 overflow-y-auto">
           {/* Income */}
           <div className="space-y-1.5 px-3.5 py-2.5">
-            <p className="text-[10px] font-semibold tracking-widest text-emerald-600 uppercase">
+            <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase">
               Income
             </p>
             {Object.entries(income ?? {}).map(([name, val]) => (
@@ -762,7 +762,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           </div>
           {/* Expenses */}
           <div className="space-y-1.5 border-t border-slate-100 px-3.5 py-2.5">
-            <p className="text-[10px] font-semibold tracking-widest text-red-500 uppercase">
+            <p className="text-xs font-semibold tracking-widest text-red-500 uppercase">
               Expenses
             </p>
             {Object.entries(expenses ?? {}).map(([name, val]) => (
@@ -828,7 +828,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
         <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
           {sections.map(({ label, data, total, accent, border, bg }) => (
             <div key={label} className="space-y-1.5 px-3.5 py-2.5">
-              <p className={`text-[10px] font-bold tracking-widest uppercase ${accent}`}>{label}</p>
+              <p className={`text-xs font-bold tracking-widest uppercase ${accent}`}>{label}</p>
               {Object.entries(data ?? {}).map(([name, val]) => (
                 <div key={name} className="grid grid-cols-[1fr_auto] gap-3 text-slate-600">
                   <span className="truncate text-slate-500">{name}</span>
@@ -865,7 +865,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
           </p>
         </div>
         <div className="max-h-64 overflow-y-auto">
-          <div className="grid grid-cols-[1fr_76px_76px] border-b border-slate-200 bg-slate-50 px-3.5 py-1.5 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+          <div className="grid grid-cols-[1fr_76px_76px] border-b border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold tracking-widest text-slate-400 uppercase">
             <span>Account</span>
             <span className="text-right">Debit</span>
             <span className="text-right">Credit</span>
@@ -950,7 +950,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
             const pct = total > 0 ? Math.round((val / total) * 100) : 0;
             return (
               <div key={key} className="grid grid-cols-[52px_1fr_68px] items-center gap-2">
-                <span className={`${c.muted} text-[10px]`}>{label}</span>
+                <span className={`${c.muted} text-xs`}>{label}</span>
                 <div className={`h-1.5 rounded-full ${c.track} overflow-hidden`}>
                   <div
                     className={`h-full rounded-full ${c.bar} transition-all`}
@@ -975,7 +975,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span className={`font-semibold tabular-nums ${c.text}`}>{fmt(item.amount)}</span>
                   {item.daysOverdue > 0 && (
-                    <span className={`text-[10px] ${c.muted}`}>{item.daysOverdue}d</span>
+                    <span className={`text-xs ${c.muted}`}>{item.daysOverdue}d</span>
                   )}
                 </div>
               </div>

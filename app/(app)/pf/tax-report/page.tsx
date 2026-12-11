@@ -62,7 +62,7 @@ export default function TaxReportPage() {
       <div className="flex-1 overflow-y-auto p-6">
         {isLoading && (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-6 w-6 animate-spin" style={{ color: "#9CA3AF" }} />
+            <Loader2 className="h-6 w-6 animate-spin" style={{ color: "hsl(var(--muted-foreground))" }} />
           </div>
         )}
 
@@ -119,7 +119,7 @@ export default function TaxReportPage() {
                     />
                   </div>
 
-                  <p className="mt-6 text-xs" style={{ color: "#9CA3AF" }}>
+                  <p className="mt-6 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
                     Period: {report.periodStart} – {report.periodEnd}
                   </p>
                 </>

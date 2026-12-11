@@ -126,7 +126,7 @@ export function DraftEditor({
           </label>
         </div>
 
-        <div className="text-muted-foreground mb-2 hidden grid-cols-[1.6fr_0.8fr_1fr_0.6fr_auto] gap-3 px-1 text-[11px] font-semibold tracking-wider uppercase sm:grid">
+        <div className="text-muted-foreground mb-2 hidden grid-cols-[1.6fr_0.8fr_1fr_0.6fr_auto] gap-3 px-1 text-xs font-semibold tracking-wider uppercase sm:grid">
           <span>Category</span>
           <span>Limit</span>
           <span>Type</span>

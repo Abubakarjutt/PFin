@@ -269,11 +269,11 @@ export function BackupCard() {
       </p>
       <dl className="grid grid-cols-2 gap-3">
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground mb-0.5">Last backup</dt>
+          <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground mb-0.5">Last backup</dt>
           <dd>{when(status.lastSuccessAt)}</dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground mb-0.5">{folderMode ? "Kept" : "Kept in Drive"}</dt>
+          <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground mb-0.5">{folderMode ? "Kept" : "Kept in Drive"}</dt>
           <dd>{status.keptCount}</dd>
         </div>
       </dl>

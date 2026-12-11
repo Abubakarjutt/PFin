@@ -36,7 +36,7 @@ typography:
     lineHeight: 1.6
   label:
     fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.6875rem"
+    fontSize: "0.75rem"
     fontWeight: 600
     letterSpacing: "0.1em"
   numeric:
@@ -153,7 +153,7 @@ Amber and red as **text** use darker twins so they pass 4.5:1: Watch Amber text 
 - **Display** (Fraunces 500, 1.75rem, 1.1): page titles and KPI figures, tight tracking (-0.03em).
 - **Headline** (Fraunces 500, ~1.125rem, 1.3): card and section titles.
 - **Body** (DM Sans 400, 0.875rem, 1.6): UI text and descriptions; keep prose near 65ch.
-- **Label** (DM Sans 600, 0.6875rem, +0.1em, uppercase): KPI captions, table heads, sidebar section labels.
+- **Label** (DM Sans 600, 0.75rem, +0.1em, uppercase): KPI captions, table heads, sidebar section labels.
 - **Numeric** (DM Mono, tabular figures, -0.01em): every amount, percentage and count, via the `.num` utility.
 
 ### Named Rules

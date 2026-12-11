@@ -104,7 +104,7 @@ function CardTitle({
     <div className="mb-5 flex items-start justify-between gap-3">
       <div>
         <h2 className="text-foreground font-serif text-base font-medium">{title}</h2>
-        {sub && <p className="text-muted-foreground mt-0.5 text-[11px]">{sub}</p>}
+        {sub && <p className="text-muted-foreground mt-0.5 text-xs">{sub}</p>}
       </div>
       {right}
     </div>
@@ -145,7 +145,7 @@ function Kpi({
       >
         {value}
       </p>
-      <p className="text-muted-foreground mt-2 text-[11px] font-semibold tracking-[0.1em] uppercase">
+      <p className="text-muted-foreground mt-2 text-xs font-semibold tracking-[0.1em] uppercase">
         {label}
       </p>
       {sub && <p className="text-muted-foreground mt-1 text-xs">{sub}</p>}
@@ -373,7 +373,7 @@ export default function PfDashboardPage() {
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-muted-foreground text-[10px] font-semibold tracking-[0.12em] uppercase">
+                      <span className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
                         Spent
                       </span>
                       <span className="num text-foreground font-serif text-xl font-medium">
@@ -393,7 +393,7 @@ export default function PfDashboardPage() {
                   title="Income vs expenses"
                   sub={period ? "Your last 6 months" : "Your last 12 months"}
                   right={
-                    <div className="text-muted-foreground flex items-center gap-3 text-[11px]">
+                    <div className="text-muted-foreground flex items-center gap-3 text-xs">
                       <span className="flex items-center gap-1.5">
                         <span
                           className="inline-block h-2 w-2 rounded-full"
@@ -419,12 +419,12 @@ export default function PfDashboardPage() {
                       <XAxis
                         dataKey="from"
                         tickFormatter={shortPeriod}
-                        tick={{ fontSize: 10, fill: "#9CA3AF" }}
+                        tick={{ fontSize: 12, fill: "#646978" }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 10, fill: "#9CA3AF" }}
+                        tick={{ fontSize: 12, fill: "#646978" }}
                         axisLine={false}
                         tickLine={false}
                         tickFormatter={(v) => fmt(Number(v))}
@@ -485,7 +485,7 @@ export default function PfDashboardPage() {
                         className="flex items-center justify-between gap-3 py-2.5 text-sm"
                       >
                         <span className="flex min-w-0 items-center gap-3">
-                          <span className="bg-muted text-muted-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold">
+                          <span className="bg-muted text-muted-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
                             {i + 1}
                           </span>
                           <span className="text-foreground truncate">{m.name}</span>

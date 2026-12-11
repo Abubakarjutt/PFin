@@ -207,7 +207,7 @@ function LoginPageInner() {
               >
                 Welcome back
               </h2>
-              <p className="mt-2.5 text-sm" style={{ color: "#9CA3AF", lineHeight: 1.5 }}>
+              <p className="mt-2.5 text-sm" style={{ color: "hsl(var(--muted-foreground))", lineHeight: 1.5 }}>
                 Sign in to your Trivio account.
               </p>
             </div>

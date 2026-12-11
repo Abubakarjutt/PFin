@@ -224,7 +224,7 @@ function SmsReviewSheet({
                   aria-label="Select"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-muted-foreground text-xs">
                     {item.sender} · {new Date(item.receivedAt).toLocaleString()}
                   </p>
                   <p className="text-muted-foreground font-mono text-xs break-words">{item.text}</p>
@@ -280,7 +280,7 @@ function SmsReviewSheet({
                     />
                   </div>
                   <label className="col-span-3 block">
-                    <span className="text-muted-foreground text-[11px]">Description</span>
+                    <span className="text-muted-foreground text-xs">Description</span>
                     <textarea
                       defaultValue={row.description}
                       rows={2}
@@ -311,20 +311,20 @@ function SmsReviewSheet({
                       triggerClassName="h-6 px-2 text-xs rounded-full bg-muted"
                     />
                     {row.needsCategory && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
                         Where did this money go?
                       </span>
                     )}
                     {row.ruleApplied && !row.userCategorized && (
-                      <span className="text-muted-foreground text-[11px]">remembered</span>
+                      <span className="text-muted-foreground text-xs">remembered</span>
                     )}
                     {row.possibleDuplicate && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
                         Possible duplicate
                       </span>
                     )}
                     {row.ruleKey && row.userCategorized && (
-                      <label className="text-muted-foreground flex w-full items-center gap-1.5 text-[11px]">
+                      <label className="text-muted-foreground flex w-full items-center gap-1.5 text-xs">
                         <input
                           type="checkbox"
                           checked={row.rememberRule !== false}
@@ -355,7 +355,7 @@ function SmsReviewSheet({
                     className="bg-muted/40 mt-2 flex items-start justify-between gap-2 rounded-lg p-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-muted-foreground text-[11px]">
+                      <p className="text-muted-foreground text-xs">
                         {item.status === "FAILED"
                           ? `Couldn't read: ${item.errorMessage ?? "unknown error"}`
                           : "No transaction found"}

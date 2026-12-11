@@ -108,7 +108,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
       <PopoverContent className="w-56 p-0 shadow-xl border-border/50 rounded-xl overflow-hidden">
         {/* Header */}
         <div className="px-3 pt-3 pb-2">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Category</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Category</p>
           {/* Search bar */}
           <div className={cn(
             "flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-150",
@@ -137,7 +137,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
         {/* Divider + count */}
         <div className="flex items-center gap-2 px-3 pb-1.5">
           <div className="flex-1 h-px bg-border/40" />
-          <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
             {filtered.length} of {CATEGORIES.length}
           </span>
         </div>
