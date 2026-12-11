@@ -32,7 +32,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import net from "node:net";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -264,24 +264,26 @@ export function resolvePostgresBinaries(
 // already ships GPU/renderer/network-utility helper apps right alongside the
 // main one with LSUIElement=1 set, and they're functionally identical
 // binaries once ELECTRON_RUN_AS_NODE takes over -- so Node-runtime children
-// redirect to one of them ("Trivio Helper.app", the network-utility helper)
+// redirect to one of them ("<App> Helper.app", the network-utility helper)
 // to stay out of the Dock. No-op outside a packaged macOS build.
 export function resolveHiddenNodeExecPath(
   isPackaged: boolean,
   resourcesDir: string,
   platformName: NodeJS.Platform = process.platform,
   exists: (p: string) => boolean = existsSync,
-  fallback: string = process.execPath
+  fallback: string = process.execPath,
+  // Electron names the helper "<main executable name> Helper" (here "Trivio PF Helper").
+  appName: string = basename(process.execPath)
 ): string {
   if (!isPackaged || platformName !== "darwin") return fallback;
   const helperPath = join(
     resourcesDir,
     "..",
     "Frameworks",
-    "Trivio Helper.app",
+    `${appName} Helper.app`,
     "Contents",
     "MacOS",
-    "Trivio Helper"
+    `${appName} Helper`
   );
   return exists(helperPath) ? helperPath : fallback;
 }

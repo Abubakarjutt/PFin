@@ -335,9 +335,23 @@ describe("resolveHiddenNodeExecPath", () => {
       "darwin",
       (candidate) =>
         candidate === "/App.app/Contents/Frameworks/Trivio Helper.app/Contents/MacOS/Trivio Helper",
-      "/fallback/exec"
+      "/fallback/exec",
+      "Trivio"
     );
     expect(p).toBe("/App.app/Contents/Frameworks/Trivio Helper.app/Contents/MacOS/Trivio Helper");
+  });
+
+  it("finds the helper named after the app (Trivio PF Helper)", () => {
+    const helper = "/App.app/Contents/Frameworks/Trivio PF Helper.app/Contents/MacOS/Trivio PF Helper";
+    const p = resolveHiddenNodeExecPath(
+      true,
+      "/App.app/Contents/Resources",
+      "darwin",
+      (c) => c === helper,
+      "/fallback/exec",
+      "Trivio PF"
+    );
+    expect(p).toBe(helper);
   });
 
   it("falls back when packaged on macOS but the helper app is missing", () => {
