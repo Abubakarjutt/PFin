@@ -244,7 +244,7 @@ function RecurringList({ items, onPaid, onToggle, onDelete, fmt }: {
             {item.isActive && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="icon" variant="ghost" className="h-7 w-7 text-emerald-600" title="Mark paid">
+                  <Button aria-label="Mark paid" size="icon" variant="ghost" className="h-7 w-7 text-emerald-600" title="Mark paid">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -260,10 +260,10 @@ function RecurringList({ items, onPaid, onToggle, onDelete, fmt }: {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button size="icon" variant="ghost" className="h-7 w-7" title={item.isActive ? "Deactivate" : "Activate"} onClick={() => onToggle(item.id, !item.isActive)}>
+            <Button aria-label={item.isActive ? "Deactivate" : "Activate"} size="icon" variant="ghost" className="h-7 w-7" title={item.isActive ? "Deactivate" : "Activate"} onClick={() => onToggle(item.id, !item.isActive)}>
               <RefreshCw className={`h-3.5 w-3.5 ${item.isActive ? "text-muted-foreground" : "text-primary"}`} />
             </Button>
-            <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" title="Delete" onClick={() => onDelete(item.id)}>
+            <Button aria-label="Delete recurring item" size="icon" variant="ghost" className="h-7 w-7 text-destructive" title="Delete" onClick={() => onDelete(item.id)}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>

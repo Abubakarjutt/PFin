@@ -156,13 +156,13 @@ export default function GoalsPage() {
                   <Button size="sm" variant="outline" className="flex-1" onClick={() => { setContributeOpen(g.id); setContributeAmount(""); }}>
                     Add funds
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-emerald-600" onClick={() => updateStatus.mutate({ id: g.id, status: "COMPLETED" })} title="Mark complete">
+                  <Button aria-label="Mark goal complete" size="sm" variant="ghost" className="text-emerald-600" onClick={() => updateStatus.mutate({ id: g.id, status: "COMPLETED" })} title="Mark complete">
                     <CheckCircle2 className="h-4 w-4" />
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => updateStatus.mutate({ id: g.id, status: "CANCELLED" })} title="Cancel">
+                  <Button aria-label="Cancel goal" size="sm" variant="ghost" className="text-muted-foreground" onClick={() => updateStatus.mutate({ id: g.id, status: "CANCELLED" })} title="Cancel">
                     <XCircle className="h-4 w-4" />
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => del.mutate({ id: g.id })} title="Delete">
+                  <Button aria-label="Delete goal" size="sm" variant="ghost" className="text-destructive" onClick={() => del.mutate({ id: g.id })} title="Delete">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>

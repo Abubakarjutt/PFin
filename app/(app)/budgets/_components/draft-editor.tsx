@@ -163,7 +163,7 @@ export function DraftEditor({
                   </SelectContent>
                 </Select>
                 <Input type="number" min="0" step="1" placeholder="—" value={r.maxPerWeek} onChange={(e) => update(r.key, { maxPerWeek: e.target.value })} />
-                <Button variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} title="Remove">
+                <Button aria-label="Remove line" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} title="Remove">
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>

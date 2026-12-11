@@ -1492,7 +1492,7 @@ export function ChatPanel() {
       {/* Header */}
       <div className="flex items-center gap-2 border-b px-4 py-3">
         {showHistory ? (
-          <Button
+          <Button aria-label="Back to chat"
             variant="ghost"
             size="icon"
             className="h-7 w-7"
@@ -1510,7 +1510,7 @@ export function ChatPanel() {
         <div className="flex items-center gap-1">
           {!showHistory && (
             <>
-              <Button
+              <Button aria-label="Chat history"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
@@ -1519,7 +1519,7 @@ export function ChatPanel() {
               >
                 <MessageSquare className="h-3.5 w-3.5" />
               </Button>
-              <Button
+              <Button aria-label="New chat"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
@@ -1530,7 +1530,7 @@ export function ChatPanel() {
               </Button>
             </>
           )}
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsOpen(false)}>
+          <Button aria-label="Close chat" variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsOpen(false)}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -1554,7 +1554,7 @@ export function ChatPanel() {
                     <p className="truncate text-sm">{conv.title || "Untitled"}</p>
                     <p className="text-muted-foreground text-xs">{conv._count.messages} messages</p>
                   </div>
-                  <Button
+                  <Button aria-label="Delete conversation"
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100"
@@ -1573,7 +1573,7 @@ export function ChatPanel() {
       ) : (
         <>
           {/* Messages */}
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto p-4">
             {messages.length === 0 && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
                 <div className="bg-primary/10 flex h-12 w-12 items-center justify-center rounded-full">
@@ -1630,9 +1630,9 @@ export function ChatPanel() {
                       </p>
                     ) : (
                       <div className="flex items-center gap-2 py-0.5">
-                        <span className="bg-foreground/50 h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
-                        <span className="bg-foreground/50 h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
-                        <span className="bg-foreground/50 h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
+                        <span className="bg-foreground/50 h-1.5 w-1.5 animate-pulse motion-reduce:animate-none rounded-full [animation-delay:0ms]" />
+                        <span className="bg-foreground/50 h-1.5 w-1.5 animate-pulse motion-reduce:animate-none rounded-full [animation-delay:150ms]" />
+                        <span className="bg-foreground/50 h-1.5 w-1.5 animate-pulse motion-reduce:animate-none rounded-full [animation-delay:300ms]" />
                         {isThinking && (
                           <span className="text-muted-foreground ml-1 text-xs">Thinking...</span>
                         )}

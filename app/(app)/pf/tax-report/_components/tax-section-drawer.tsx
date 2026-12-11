@@ -60,7 +60,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
             </p>
           </div>
           <SheetClose asChild>
-            <button
+            <button aria-label="Close"
               className="rounded-lg p-1.5 transition-colors"
               style={{ color: "hsl(var(--muted-foreground))" }}
               onMouseEnter={e => (e.currentTarget.style.background = "#E4E1D8")}

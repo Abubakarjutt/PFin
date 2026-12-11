@@ -101,7 +101,7 @@ export default function WatchlistsPage() {
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">{w.category} · {w.period.charAt(0) + w.period.slice(1).toLowerCase()}</p>
                 </div>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => del.mutate({ id: w.id })}>
+                <Button aria-label="Delete watchlist" variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => del.mutate({ id: w.id })}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>

@@ -124,7 +124,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
               className="flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground min-w-0"
             />
             {search && (
-              <button
+              <button aria-label="Clear search"
                 onClick={() => { setSearch(""); inputRef.current?.focus(); }}
                 className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >

@@ -407,7 +407,7 @@ export default function PfTransactionsPage() {
                       {fmt(Number(txn.amount))}
                     </td>
                     <td className="px-4 py-3">
-                      <button
+                      <button aria-label="Delete transaction"
                         onClick={() => {
                           if (confirm("Delete this transaction? This cannot be undone.")) {
                             deleteTransaction.mutate({ id: txn.id });
