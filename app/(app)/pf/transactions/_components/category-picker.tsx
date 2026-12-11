@@ -111,7 +111,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Category</p>
           {/* Search bar */}
           <div className={cn(
-            "flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-150",
+            "flex items-center gap-2 rounded-full px-3 py-2 transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-150",
             "bg-muted border border-border/40",
             "focus-within:bg-background focus-within:border-border/80"
           )}>
@@ -157,7 +157,7 @@ export function CategoryPicker({ value, onChange, triggerClassName }: Props) {
                   key={c}
                   onClick={() => { onChange(c); setOpen(false); }}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md pl-2 pr-2 py-1.5 text-xs transition-all duration-100",
+                    "flex w-full items-center gap-2 rounded-md pl-2 pr-2 py-1.5 text-xs transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-100",
                     "border-l-2 border-l-transparent",
                     "hover:bg-accent/60",
                     ACCENT_HOVER[c] ?? "hover:border-l-gray-400",

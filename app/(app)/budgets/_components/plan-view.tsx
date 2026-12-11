@@ -9,7 +9,7 @@ const statusText = { ON_TRACK: "On track", WATCH: "Watch", OVER: "Over" } as con
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
-    <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+    <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
       <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{label}</p>
       <p className="mt-1.5 font-serif text-2xl" style={tone ? { color: textTone(tone) } : undefined}>
         {value}
@@ -23,7 +23,7 @@ function Bar({ used, pace, color }: { used: number; pace: number; color: string 
   return (
     <div className="relative h-2 w-full rounded-full" style={{ background: "rgba(228,225,216,0.6)" }}>
       <div
-        className="h-full rounded-full transition-all duration-500"
+        className="h-full rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-500"
         style={{ width: `${Math.min(used, 1) * 100}%`, background: color }}
       />
       {/* where spending "should" be by today if it were spread evenly */}
@@ -83,7 +83,7 @@ export function PlanView({ plan, tracking, currency }: { plan: Plan; tracking: T
         />
       </div>
 
-      <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+      <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="font-serif text-lg">Your plan</h2>
           <p className="text-muted-foreground text-xs">The dark tick shows where an even pace would be today.</p>
@@ -133,7 +133,7 @@ export function PlanView({ plan, tracking, currency }: { plan: Plan; tracking: T
       </div>
 
       {tracking.unplanned.length > 0 && (
-        <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+        <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
           <h2 className="font-serif text-lg">Spending outside the plan</h2>
           <p className="text-muted-foreground mb-3 text-xs">
             These categories have no budget line. Adjust the plan if they&apos;re here to stay.

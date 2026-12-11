@@ -25,7 +25,7 @@ export function CurrencyPicker() {
   return (
     <div className="flex items-center gap-3">
       <Select value={selected ?? current} onValueChange={setSelected}>
-        <SelectTrigger className="h-9 text-sm flex-1" style={{ borderColor: "#E4E1D8" }}>
+        <SelectTrigger className="h-9 text-sm flex-1" style={{ borderColor: "hsl(var(--border))" }}>
           <SelectValue placeholder="Select currency…" />
         </SelectTrigger>
         <SelectContent>

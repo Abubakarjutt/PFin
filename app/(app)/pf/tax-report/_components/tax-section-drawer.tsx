@@ -52,7 +52,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
           style={{ borderBottom: "1px solid #E4E1D8" }}
         >
           <div>
-            <SheetTitle className="text-base font-semibold" style={{ color: "#0F1117" }}>
+            <SheetTitle className="text-base font-semibold" style={{ color: "hsl(var(--foreground))" }}>
               {section?.label ?? ""}
             </SheetTitle>
             <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
@@ -94,7 +94,7 @@ export function TaxSectionDrawer({ section, fiscalYear, currency, open, onClose 
                   {txn.merchantName.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate" style={{ color: "#0F1117" }}>{txn.merchantName}</p>
+                  <p className="text-sm font-medium truncate" style={{ color: "hsl(var(--foreground))" }}>{txn.merchantName}</p>
                   <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>{dateStr} · {txn.category}</p>
                 </div>
                 <span

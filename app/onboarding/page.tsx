@@ -387,7 +387,7 @@ export default function OnboardingPage() {
                       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                       onDragLeave={() => setDragging(false)}
                       onClick={() => fileInputRef.current?.click()}
-                      className={`flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 cursor-pointer transition-all
+                      className={`flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 cursor-pointer transition-[color,background-color,border-color,box-shadow,transform,opacity,width]
                         ${dragging ? "border-primary bg-primary/5" : uploadFile ? "border-primary/60 bg-primary/5" : "border-muted-foreground/30 hover:border-primary/60 hover:bg-primary/5"}`}
                     >
                       {uploadFile ? (
@@ -452,7 +452,7 @@ export default function OnboardingPage() {
                     {uploadProgress && (
                       <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                         <div
-                          className="h-full bg-primary rounded-full transition-all duration-500"
+                          className="h-full bg-primary rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-500"
                           style={{ width: `${uploadProgress.pct}%` }}
                         />
                       </div>

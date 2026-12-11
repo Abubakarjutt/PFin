@@ -14,7 +14,7 @@ export function TaxSummaryCards({ totalIncome, totalDeductions, taxableIncome, c
   const taxableLabel = taxableIncome < 0 ? "Tax Loss" : "Taxable Income"
   const taxableColor = taxableIncome < 0 ? "#C04545" : "#0F1117"
   const cards = [
-    { label: "Total Income",     value: fmt(totalIncome),     color: "#1A6644" },
+    { label: "Total Income",     value: fmt(totalIncome),     color: "hsl(var(--primary))" },
     { label: "Total Deductions", value: fmt(totalDeductions), color: "#D97706" },
     { label: taxableLabel,       value: fmt(Math.abs(taxableIncome)), color: taxableColor },
   ]

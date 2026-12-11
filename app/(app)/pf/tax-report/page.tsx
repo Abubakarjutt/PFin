@@ -73,7 +73,7 @@ export default function TaxReportPage() {
               years.length === 0 ? (
                 <div className="flex items-center justify-center py-16">
                   <div className="max-w-xs text-center">
-                    <p className="mb-1 text-sm font-medium" style={{ color: "#0F1117" }}>
+                    <p className="mb-1 text-sm font-medium" style={{ color: "hsl(var(--foreground))" }}>
                       No transactions yet
                     </p>
                     <p className="mb-4 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
@@ -82,7 +82,7 @@ export default function TaxReportPage() {
                     <Link
                       href="/pf/transactions"
                       className="inline-block rounded-lg px-4 py-2 text-xs font-semibold"
-                      style={{ background: "#1A6644", color: "#fff" }}
+                      style={{ background: "hsl(var(--primary))", color: "#fff" }}
                     >
                       Import Transactions
                     </Link>
@@ -134,7 +134,7 @@ export default function TaxReportPage() {
                   <Link
                     href="/settings"
                     className="inline-block shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                    style={{ background: "#1A6644", color: "#fff" }}
+                    style={{ background: "hsl(var(--primary))", color: "#fff" }}
                   >
                     Go to Settings
                   </Link>

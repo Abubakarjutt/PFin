@@ -93,7 +93,7 @@ export function AddTransactionDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className="fixed !top-auto !right-0 !bottom-0 !left-0 max-h-[90vh] w-full !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-2xl bg-white p-0 sm:!top-[50%] sm:!right-auto sm:!bottom-auto sm:!left-[50%] sm:max-w-md sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:rounded-lg">
+      <DialogContent className="fixed !top-auto !right-0 !bottom-0 !left-0 max-h-[90vh] w-full !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-2xl bg-card p-0 sm:!top-[50%] sm:!right-auto sm:!bottom-auto sm:!left-[50%] sm:max-w-md sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:rounded-lg">
         <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
           <DialogHeader>
             <DialogTitle>Add Transaction</DialogTitle>

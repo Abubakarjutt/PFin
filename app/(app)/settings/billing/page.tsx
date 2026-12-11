@@ -52,7 +52,7 @@ export default function BillingPage() {
           </div>
           <span
             className="px-3 py-1 rounded-full text-xs font-bold"
-            style={{ background: "#EBF5F0", color: "#1A6644" }}
+            style={{ background: "#EBF5F0", color: "hsl(var(--primary))" }}
           >
             FREE
           </span>

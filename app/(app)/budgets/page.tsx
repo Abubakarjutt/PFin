@@ -100,7 +100,7 @@ export default function BudgetPage() {
                     Carry leftovers
                   </label>
                   <Input
-                    className="h-8 w-32 bg-white"
+                    className="h-8 w-32 bg-card"
                     type="number"
                     min="0"
                     placeholder={`Income (${data.active.expectedIncome})`}
@@ -122,7 +122,7 @@ export default function BudgetPage() {
             )}
 
             {adjusting && (
-              <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+              <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
                 <h2 className="mb-1 font-serif text-lg">Adjust the plan</h2>
                 <p className="text-muted-foreground mb-3 text-xs">
                   Describe what changed — a new income, a goal, a category to squeeze. You&apos;ll review the new draft before it replaces this plan.
@@ -146,7 +146,7 @@ export default function BudgetPage() {
             <HistoryPanel currency={currency} />
           </>
         ) : (
-          <div className="rounded-2xl bg-white p-5 md:p-8" style={{ boxShadow: CARD_SHADOW }}>
+          <div className="rounded-2xl bg-card p-5 md:p-8" style={{ boxShadow: CARD_SHADOW }}>
             <h2 className="font-serif text-2xl">Plan your month</h2>
             <p className="text-muted-foreground mb-5 mt-1 max-w-xl text-sm">
               Tell the planner about your income and what you want from this month. It looks at your past spending and proposes a budget — you can edit it before it starts. Then every purchase is tracked against it, with advice when habits drift.

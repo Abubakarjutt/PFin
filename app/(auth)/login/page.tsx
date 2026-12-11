@@ -174,7 +174,7 @@ function LoginPageInner() {
                 <path d="M2 2h12v3H2zM2 7h8v2H2zM2 11h5v2H2z" stroke="#1A6644" strokeWidth="1.25" strokeLinejoin="round" fill="none"/>
               </svg>
             </div>
-            <span className="text-sm font-medium" style={{ color: "#1A6644" }}>Trivio</span>
+            <span className="text-sm font-medium" style={{ color: "hsl(var(--primary))" }}>Trivio</span>
           </div>
           <div className="hidden lg:block" />
         </div>
@@ -201,7 +201,7 @@ function LoginPageInner() {
                   fontSize: "2rem",
                   letterSpacing: "-0.025em",
                   lineHeight: 1.2,
-                  color: "#0F1117",
+                  color: "hsl(var(--foreground))",
                   margin: 0,
                 }}
               >
@@ -229,8 +229,8 @@ function LoginPageInner() {
                   onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                   required
                   autoComplete="email"
-                  className="h-11 text-sm bg-white"
-                  style={{ borderColor: "#E4E1D8" }}
+                  className="h-11 text-sm bg-card"
+                  style={{ borderColor: "hsl(var(--border))" }}
                 />
               </div>
 
@@ -246,7 +246,7 @@ function LoginPageInner() {
                   <Link
                     href="/forgot-password"
                     className="text-xs font-medium transition-colors"
-                    style={{ color: "#1A6644" }}
+                    style={{ color: "hsl(var(--primary))" }}
                   >
                     Forgot password?
                   </Link>
@@ -260,8 +260,8 @@ function LoginPageInner() {
                     onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                     required
                     autoComplete="current-password"
-                    className="h-11 text-sm bg-white pr-10"
-                    style={{ borderColor: "#E4E1D8" }}
+                    className="h-11 text-sm bg-card pr-10"
+                    style={{ borderColor: "hsl(var(--border))" }}
                   />
                   <button
                     type="button"
@@ -280,7 +280,7 @@ function LoginPageInner() {
                   type="submit"
                   disabled={loading}
                   className="w-full h-11 text-sm font-medium rounded-xl"
-                  style={{ background: "#1A6644", letterSpacing: "0.01em" }}
+                  style={{ background: "hsl(var(--primary))", letterSpacing: "0.01em" }}
                 >
                   {loading && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
                   {loading ? "Signing in…" : "Sign in"}
@@ -294,7 +294,7 @@ function LoginPageInner() {
               </p>
               <Link
                 href="/register"
-                className="flex items-center justify-center w-full h-11 rounded-xl text-sm font-medium transition-all hover:border-primary/50 hover:text-foreground"
+                className="flex items-center justify-center w-full h-11 rounded-xl text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity,width] hover:border-primary/50 hover:text-foreground"
                 style={{ border: "1.5px solid #E4E1D8", color: "#374151" }}
               >
                 Create a free account

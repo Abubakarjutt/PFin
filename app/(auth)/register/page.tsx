@@ -36,7 +36,7 @@ function PasswordStrength({ password }: { password: string }) {
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="h-1 flex-1 rounded-full transition-all duration-300"
+            className="h-1 flex-1 rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-300"
             style={{ background: i <= score ? colors[score] : "#e2e8f0" }}
           />
         ))}
@@ -173,9 +173,9 @@ export default function RegisterPage() {
       </div>
 
       {/* ── Right panel ── */}
-      <div className="flex flex-1 flex-col bg-white">
+      <div className="flex flex-1 flex-col bg-card">
 
-        <div className="flex items-center justify-between px-8 py-5 border-b border-slate-100">
+        <div className="flex items-center justify-between px-4 py-5 md:px-8 border-b border-slate-100">
           <div className="lg:hidden flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "rgba(26,102,68,0.1)", boxShadow: "inset 0 0 0 1px rgba(26,102,68,0.2)" }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -187,7 +187,7 @@ export default function RegisterPage() {
           <div className="hidden lg:block" />
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-8 py-12">
+        <div className="flex flex-1 items-center justify-center px-4 py-12 md:px-8">
           <div className="w-full max-w-[580px]">
 
             {submitted ? (
@@ -195,7 +195,7 @@ export default function RegisterPage() {
               <div className="text-center py-8">
                 <div className="flex justify-center mb-6">
                   <div className="h-16 w-16 rounded-2xl flex items-center justify-center" style={{ background: "rgba(26,102,68,0.08)" }}>
-                    <MailCheck className="h-8 w-8" style={{ color: "#1A6644" }} />
+                    <MailCheck className="h-8 w-8" style={{ color: "hsl(var(--primary))" }} />
                   </div>
                 </div>
                 <h2 className="text-2xl font-bold text-slate-900 mb-3">Check your inbox</h2>
@@ -215,7 +215,7 @@ export default function RegisterPage() {
                 </p>
                 <Link
                   href="/login"
-                  className="inline-flex items-center justify-center h-11 px-6 rounded-xl border-2 border-slate-200 text-slate-700 text-sm font-semibold hover:border-green-600 hover:text-green-700 transition-all"
+                  className="inline-flex items-center justify-center h-11 px-6 rounded-xl border-2 border-slate-200 text-slate-700 text-sm font-semibold hover:border-green-600 hover:text-green-700 transition-[color,background-color,border-color,box-shadow,transform,opacity,width]"
                 >
                   Go to sign in
                 </Link>
@@ -262,7 +262,7 @@ export default function RegisterPage() {
                   </div>
 
                   <div className="pt-1">
-                    <Button type="submit" disabled={register.isPending || !gdprConsent} className="w-full h-12 text-base font-semibold rounded-xl" style={{ background: "#1A6644" }}>
+                    <Button type="submit" disabled={register.isPending || !gdprConsent} className="w-full h-12 text-base font-semibold rounded-xl" style={{ background: "hsl(var(--primary))" }}>
                       {register.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
                       {register.isPending ? "Creating account…" : "Create account →"}
                     </Button>
@@ -271,9 +271,9 @@ export default function RegisterPage() {
 
                 <div className="relative my-8">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100" /></div>
-                  <div className="relative flex justify-center"><span className="bg-white px-4 text-xs text-slate-400">Already have an account?</span></div>
+                  <div className="relative flex justify-center"><span className="bg-card px-4 text-xs text-slate-400">Already have an account?</span></div>
                 </div>
-                <Link href="/login" className="flex items-center justify-center w-full h-12 rounded-xl border-2 border-slate-200 text-slate-700 text-sm font-semibold hover:border-green-600 hover:text-green-700 transition-all">
+                <Link href="/login" className="flex items-center justify-center w-full h-12 rounded-xl border-2 border-slate-200 text-slate-700 text-sm font-semibold hover:border-green-600 hover:text-green-700 transition-[color,background-color,border-color,box-shadow,transform,opacity,width]">
                   Sign in instead
                 </Link>
                 <RestoreFromDriveLink />

@@ -9,7 +9,7 @@ const COMPANY = "Trivio";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-card">
       <div className="max-w-3xl mx-auto px-6 py-16">
         <Link href="/" className="text-sm text-slate-500 hover:text-slate-700">
           ← Back to {APP_NAME}

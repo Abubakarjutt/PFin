@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { formatCurrency } from "@/lib/utils";
 
 const STATUS_STYLE: Record<string, React.CSSProperties> = {
-  ACTIVE:    { color: "#1A6644",  background: "rgba(26,102,68,0.08)",   border: "1px solid rgba(26,102,68,0.2)" },
+  ACTIVE:    { color: "hsl(var(--primary))",  background: "rgba(26,102,68,0.08)",   border: "1px solid rgba(26,102,68,0.2)" },
   COMPLETED: { color: "#2E7D52",  background: "rgba(147,196,174,0.15)", border: "1px solid rgba(147,196,174,0.35)" },
   CANCELLED: { color: "hsl(var(--muted-foreground))",  background: "rgba(156,163,175,0.08)", border: "1px solid rgba(156,163,175,0.2)" },
 };
@@ -83,7 +83,7 @@ export default function GoalsPage() {
           ].map((c) => (
             <div
               key={c.label}
-              className="rounded-2xl bg-white p-5"
+              className="rounded-2xl bg-card p-5"
               style={{ boxShadow: "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)" }}
             >
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
@@ -117,7 +117,7 @@ export default function GoalsPage() {
           {goals.map((g) => (
             <div
               key={g.id}
-              className="rounded-2xl bg-white p-5 flex flex-col gap-3"
+              className="rounded-2xl bg-card p-5 flex flex-col gap-3"
               style={{ boxShadow: "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)" }}
             >
               <div className="flex items-start justify-between gap-2">
@@ -140,7 +140,7 @@ export default function GoalsPage() {
               <div>
                 <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "rgba(228,225,216,0.6)" }}>
                   <div
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-500"
                     style={{ width: `${g.progress}%`, background: g.status === "COMPLETED" ? "#93C4AE" : "#1A6644" }}
                   />
                 </div>

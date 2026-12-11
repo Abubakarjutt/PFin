@@ -90,7 +90,7 @@ function ResetPasswordForm() {
         type="submit"
         disabled={loading}
         className="w-full h-12 text-base font-semibold rounded-xl"
-        style={{ background: "#1A6644" }}
+        style={{ background: "hsl(var(--primary))" }}
       >
         {loading && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
         {loading ? "Updating…" : "Set new password"}
@@ -112,7 +112,7 @@ export default function ResetPasswordPage() {
           Back to sign in
         </Link>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 bg-card p-8 shadow-sm">
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Set new password</h1>
           <p className="text-sm text-slate-500 mb-8">Choose a strong password for your account.</p>
 

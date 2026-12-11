@@ -170,7 +170,7 @@ export function Sidebar({
                 style={{
                   fontWeight: 400,
                   fontSize: "1rem",
-                  color: "#F4F3EF",
+                  color: "hsl(var(--background))",
                   letterSpacing: "-0.01em",
                   lineHeight: 1.15,
                 }}

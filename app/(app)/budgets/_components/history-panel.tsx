@@ -17,7 +17,7 @@ export function HistoryPanel({ currency }: { currency: string }) {
   const fmt = (n: number) => formatCurrency(n, currency);
 
   return (
-    <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+    <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
       <h2 className="font-serif text-lg">Past months</h2>
       <p className="text-muted-foreground mb-3 text-xs">What you planned against what you spent.</p>
 

@@ -399,7 +399,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
       status: string;
     }[];
     return (
-      <div className="overflow-hidden rounded-xl border border-blue-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-blue-200 bg-card text-xs">
         <div className="flex items-center justify-between border-b border-blue-200 bg-blue-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-blue-800">
             <FileText className="h-3.5 w-3.5" />
@@ -450,7 +450,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
       status: string;
     }[];
     return (
-      <div className="overflow-hidden rounded-xl border border-amber-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-amber-200 bg-card text-xs">
         <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-amber-800">
             <Receipt className="h-3.5 w-3.5" />
@@ -506,7 +506,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
     return (
       <Link
         href={href}
-        className="group block overflow-hidden rounded-xl border border-slate-200 bg-white text-xs transition-colors hover:bg-slate-50"
+        className="group block overflow-hidden rounded-xl border border-slate-200 bg-card text-xs transition-colors hover:bg-slate-50"
       >
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
@@ -566,7 +566,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
       email: string | null;
     }[];
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <Users className="h-3.5 w-3.5" />
@@ -604,7 +604,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
   if (result.tool === "list_accounts") {
     const items = result.data as unknown as { code: string; name: string; type: string }[];
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <BookOpen className="h-3.5 w-3.5" />
@@ -644,7 +644,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
     const balance = d?.balance as number;
     const isNeg = balance < 0;
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700">
           <BookOpen className="h-3.5 w-3.5" />
           Account Balance
@@ -682,7 +682,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
       lines: { account: string; debit: number | null; credit: number | null }[];
     }[];
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <Search className="h-3.5 w-3.5" />
@@ -733,7 +733,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
     const net = d?.netProfit as number;
     const isLoss = net < 0;
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <TrendingUp className="h-3.5 w-3.5" />
@@ -817,7 +817,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
       },
     ];
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <Landmark className="h-3.5 w-3.5" />
@@ -854,7 +854,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
     const accounts = d?.accounts as Record<string, { debit: number; credit: number }>;
     const period = d?.period as { startDate: string; endDate: string };
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-card text-xs">
         <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center gap-1.5 font-semibold text-slate-700">
             <Table2 className="h-3.5 w-3.5" />
@@ -934,7 +934,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
     ];
 
     return (
-      <div className={`rounded-xl border ${c.border} overflow-hidden bg-white text-xs`}>
+      <div className={`rounded-xl border ${c.border} overflow-hidden bg-card text-xs`}>
         <div
           className={`flex items-center justify-between px-3.5 py-2.5 ${c.header} border-b ${c.border}`}
         >
@@ -953,7 +953,7 @@ function ToolResultCard({ result, fmt }: { result: ToolResult; fmt: (v: unknown)
                 <span className={`${c.muted} text-xs`}>{label}</span>
                 <div className={`h-1.5 rounded-full ${c.track} overflow-hidden`}>
                   <div
-                    className={`h-full rounded-full ${c.bar} transition-all`}
+                    className={`h-full rounded-full ${c.bar} transition-[color,background-color,border-color,box-shadow,transform,opacity,width]`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -1480,7 +1480,7 @@ export function ChatPanel() {
       <button
         onClick={() => setIsOpen(true)}
         aria-label="Open AI assistant"
-        className="bg-primary text-primary-foreground hover:bg-primary/90 fixed right-6 bottom-6 z-50 flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 active:scale-95"
+        className="bg-primary text-primary-foreground hover:bg-primary/90 fixed right-6 bottom-6 z-50 flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-[color,background-color,border-color,box-shadow,transform,opacity,width] hover:scale-105 active:scale-95"
       >
         <MessageSquare className="h-5 w-5" />
       </button>
@@ -1669,7 +1669,7 @@ export function ChatPanel() {
                 }}
                 disabled={isStreaming}
                 aria-label="Message"
-                className="border-input placeholder:text-muted-foreground focus-visible:ring-primary/30 focus-visible:border-primary/60 disabled:bg-muted/50 max-h-40 min-h-9 flex-1 resize-none overflow-y-auto rounded-xl border bg-white px-3 py-2 text-sm leading-5 shadow-[0_1px_2px_0_rgb(0,0,0,0.05),0_0_0_1px_rgb(0,0,0,0.02)] transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="border-input placeholder:text-muted-foreground focus-visible:ring-primary/30 focus-visible:border-primary/60 disabled:bg-muted/50 max-h-40 min-h-9 flex-1 resize-none overflow-y-auto rounded-xl border bg-card px-3 py-2 text-sm leading-5 shadow-[0_1px_2px_0_rgb(0,0,0,0.05),0_0_0_1px_rgb(0,0,0,0.02)] transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
               
               <Button

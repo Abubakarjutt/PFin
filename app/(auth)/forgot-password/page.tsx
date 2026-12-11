@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
         </Link>
 
         {sent ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm text-center">
+          <div className="rounded-2xl border border-slate-200 bg-card p-8 shadow-sm text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-50">
               <Mail className="h-5 w-5 text-green-700" />
             </div>
@@ -58,13 +58,13 @@ export default function ForgotPasswordPage() {
             <Link
               href="/login"
               className="mt-6 inline-flex items-center justify-center w-full h-11 rounded-xl text-sm font-semibold text-white"
-              style={{ background: "#1A6644" }}
+              style={{ background: "hsl(var(--primary))" }}
             >
               Back to sign in
             </Link>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-card p-8 shadow-sm">
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Forgot password?</h1>
             <p className="text-sm text-slate-500 mb-8 leading-relaxed">
               Enter your email and we&apos;ll send you a reset link.
@@ -90,7 +90,7 @@ export default function ForgotPasswordPage() {
                 type="submit"
                 disabled={loading}
                 className="w-full h-12 text-base font-semibold rounded-xl"
-                style={{ background: "#1A6644" }}
+                style={{ background: "hsl(var(--primary))" }}
               >
                 {loading && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
                 {loading ? "Sending…" : "Send reset link"}

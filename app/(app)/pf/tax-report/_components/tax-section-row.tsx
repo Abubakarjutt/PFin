@@ -34,7 +34,7 @@ export function TaxSectionRow({ section, currency, onClick }: Props) {
       onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = hasData ? "#fff" : "#FAFAF9" }}
     >
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" style={{ color: "#0F1117" }}>{section.label}</p>
+        <p className="text-sm font-medium truncate" style={{ color: "hsl(var(--foreground))" }}>{section.label}</p>
         <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>{section.reference}</p>
       </div>
       <div className="text-right flex-shrink-0">

@@ -12,7 +12,7 @@ export function FiscalYearPicker({ years, value, onChange }: Props) {
     <Select value={String(value)} onValueChange={v => onChange(Number(v))}>
       <SelectTrigger
         className="h-8 text-sm w-28"
-        style={{ borderColor: "#E4E1D8", background: "#fff" }}
+        style={{ borderColor: "hsl(var(--border))", background: "#fff" }}
       >
         <SelectValue />
       </SelectTrigger>

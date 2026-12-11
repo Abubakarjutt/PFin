@@ -232,7 +232,7 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
-      <DialogContent className="bg-white p-0 max-h-[90vh] overflow-y-auto w-full rounded-t-2xl sm:rounded-lg sm:max-w-lg fixed !top-auto !bottom-0 !left-0 !right-0 !translate-x-0 !translate-y-0 sm:!top-[50%] sm:!left-[50%] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:!bottom-auto sm:!right-auto">
+      <DialogContent className="bg-card p-0 max-h-[90vh] overflow-y-auto w-full rounded-t-2xl sm:rounded-lg sm:max-w-lg fixed !top-auto !bottom-0 !left-0 !right-0 !translate-x-0 !translate-y-0 sm:!top-[50%] sm:!left-[50%] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:!bottom-auto sm:!right-auto">
         <div className="px-6 pt-4 pb-6 flex flex-col gap-4">
         <DialogHeader>
           <DialogTitle>
@@ -337,7 +337,7 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
                 </div>
                 {progress && (
                   <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                    <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${progress.pct}%` }} />
+                    <div className="h-full bg-primary rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-500" style={{ width: `${progress.pct}%` }} />
                   </div>
                 )}
               </>

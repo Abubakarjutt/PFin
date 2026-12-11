@@ -67,7 +67,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
             ? "text-white"
             : "bg-[#F4F3EF] text-muted-foreground hover:bg-[#E8E6DF]"
         }`}
-        style={isAllTime ? { background: "#1A6644" } : undefined}
+        style={isAllTime ? { background: "hsl(var(--primary))" } : undefined}
       >
         All
       </button>

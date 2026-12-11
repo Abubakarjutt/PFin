@@ -303,7 +303,7 @@ export default function PfDashboardPage() {
             <Link
               href="/pf/transactions"
               className="mt-5 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white"
-              style={{ background: "#1A6644" }}
+              style={{ background: "hsl(var(--primary))" }}
             >
               <Plus className="h-3.5 w-3.5" /> Add transactions
             </Link>
@@ -397,7 +397,7 @@ export default function PfDashboardPage() {
                       <span className="flex items-center gap-1.5">
                         <span
                           className="inline-block h-2 w-2 rounded-full"
-                          style={{ background: "#1A6644" }}
+                          style={{ background: "hsl(var(--primary))" }}
                         />
                         Income
                       </span>
@@ -550,7 +550,7 @@ export default function PfDashboardPage() {
                 <Link
                   href="/pf/transactions"
                   className="mt-6 inline-flex items-center gap-1 text-xs font-medium"
-                  style={{ color: "#1A6644" }}
+                  style={{ color: "hsl(var(--primary))" }}
                 >
                   View all transactions <ArrowRight className="h-3 w-3" />
                 </Link>

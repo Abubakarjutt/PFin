@@ -114,7 +114,7 @@ export function DraftEditor({
         ))}
       </div>
 
-      <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+      <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
         <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm">
             <span className="text-muted-foreground text-xs font-medium">Income this month</span>
@@ -205,7 +205,7 @@ export function DraftEditor({
       </div>
 
       {again && (
-        <div ref={againRef} className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+        <div ref={againRef} className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
           <PlanPrompt
             compact
             initial={draft.instructions}

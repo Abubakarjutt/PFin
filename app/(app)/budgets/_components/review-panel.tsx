@@ -32,7 +32,7 @@ export function ReviewPanel({
   const data = review.data ?? initial;
 
   return (
-    <div className="rounded-2xl bg-white p-5" style={{ boxShadow: CARD_SHADOW }}>
+    <div className="rounded-2xl bg-card p-5" style={{ boxShadow: CARD_SHADOW }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-serif text-lg">Review of your month</h2>
