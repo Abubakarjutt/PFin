@@ -167,14 +167,6 @@
 .hero-animate-5  { animation-delay: 360ms; }
 .hero-animate-6  { animation-delay: 480ms; }
 
-@media (prefers-reduced-motion: reduce) {
-  .rise, .rise-0, .rise-1, .rise-2, .rise-3, .rise-4, .rise-5, .rise-6,
-  .hero-animate, .hero-animate-1, .hero-animate-2, .hero-animate-3,
-  .hero-animate-4, .hero-animate-5, .hero-animate-6,
-  .toast-in, .toast-in-1, .toast-in-2, .toast-in-3 {
-    animation: none;
-  }
-}
 
 .toast-in {
   animation: fadeSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -314,4 +306,20 @@
     border-radius: 0 2px 2px 0;
   }
 
+}
+
+/* Reduced motion: keep the state change, drop the travel. Entrances become a
+   short opacity fade with no stagger. Kept last so it wins over the rules above. */
+@keyframes quiet-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise, .rise-0, .rise-1, .rise-2, .rise-3, .rise-4, .rise-5, .rise-6,
+  .hero-animate, .hero-animate-1, .hero-animate-2, .hero-animate-3,
+  .hero-animate-4, .hero-animate-5, .hero-animate-6,
+  .toast-in, .toast-in-1, .toast-in-2, .toast-in-3 {
+    animation: quiet-fade 0.15s ease-out both;
+    animation-delay: 0ms;
+  }
 }
