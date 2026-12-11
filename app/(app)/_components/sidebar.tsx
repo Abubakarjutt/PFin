@@ -140,7 +140,7 @@ export function Sidebar({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
               style={{
                 background: "rgba(235,245,240,0.07)",
                 boxShadow: "inset 0 0 0 1px rgba(147,196,174,0.25)",

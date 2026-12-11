@@ -89,7 +89,7 @@ function LoginPageInner() {
           {/* Logo */}
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-8 w-8 items-center justify-center rounded-[9px]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg"
               style={{ background: "rgba(147,196,174,0.07)", boxShadow: "inset 0 0 0 1px rgba(147,196,174,0.14)" }}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
