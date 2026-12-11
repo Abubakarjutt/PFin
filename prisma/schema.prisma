@@ -105,6 +105,10 @@ model Organisation {
 
 model User {
   id             String    @id @default(cuid())
+  // Voice input in the AI chat (local whisper.cpp — see voice.service.ts).
+  voiceInputEnabled Boolean @default(false)
+  voiceModel        String  @default("small")
+  voiceLanguage     String  @default("auto")
   email          String    @unique
   name           String?
   image          String?

@@ -76,6 +76,8 @@ export function buildToolSummary(toolResults: ToolResult[]): string {
         case "get_trial_balance":
         case "get_ar_aging":
         case "get_ap_aging":
+        case "get_spending_report":
+        case "get_monthly_trend":
           return "";
         case "add_pf_transaction": {
           const line = `✓ ${d?.type === "INCOME" ? "Income" : "Expense"} recorded — ${d?.merchantName}: ${d?.amount} (${d?.category}, ${d?.date})`;

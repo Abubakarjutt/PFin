@@ -46,6 +46,205 @@ import type { BackupService } from "./backup/backup-service";
 import { moveLegacyAttachments } from "./storage-dir";
 import { terminateChild, terminateChildAndWait } from "./stop-child";
 import { isAllowedExternalUrl } from "./external-url";
+import {
+  buildLayout,
+  runSetup,
+  getStatus,
+  pullModel,
+  probeServer,
+  isModelPulled,
+  isSetupComplete,
+  waitForPort,
+  stopOllama,
+  ollamaPort,
+  ollamaModelName,
+  ollamaServerUrl,
+  type OllamaHandle,
+  type OllamaStatus,
+  type OllamaProgress,
+} from "./embedded/ollama";
+
+
+// ── Ollama (local AI) engine ──────────────────────────────────────────────────
+// The AI chat talks to a local Ollama server running a Gemma model. The shell
+// looks after it: it uses one that is already running, else starts an installed
+// Ollama (the user's own, or one it downloaded earlier), and Settings can
+// download and set one up. The embedded app server is pointed at it through
+// OLLAMA_HOST / OLLAMA_MODEL (applyOllamaToServerEnv).
+let ollamaHandleRef: { handle: OllamaHandle | null } = { handle: null };
+let ollamaLayout = null as ReturnType<typeof buildLayout> | null;
+let ollamaEnv: NodeJS.ProcessEnv = { ...process.env };
+let ollamaSetupInProgress = false;
+let ollamaChild: ReturnType<typeof spawn> | null = null; // a server WE started from a system install
+
+function getOllamaLayout() {
+  if (!ollamaLayout) ollamaLayout = buildLayout(process.env, app.getPath("userData"));
+  return ollamaLayout;
+}
+
+function broadcastOllamaProgress(p: OllamaProgress): void {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send("ollama:progress", p);
+  }
+}
+
+function broadcastOllamaStatus(s: OllamaStatus): void {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send("ollama:status-change", s);
+  }
+}
+
+// Point the embedded Next.js server at the local Ollama. Must run before the
+// server child spawns. An explicit AI_PROVIDER / OLLAMA_* the user set wins.
+function applyOllamaToServerEnv(env: NodeJS.ProcessEnv): void {
+  ollamaEnv = env;
+  const port = ollamaPort(env);
+  if (!env.AI_PROVIDER) env.AI_PROVIDER = "ollama";
+  if (!env.OLLAMA_HOST) env.OLLAMA_HOST = ollamaServerUrl("127.0.0.1", port);
+  if (!env.OLLAMA_PORT) env.OLLAMA_PORT = String(port);
+  if (!env.OLLAMA_MODEL) env.OLLAMA_MODEL = ollamaModelName(env);
+}
+
+// Where an Ollama installed outside the app usually lives.
+function systemOllamaBinary(): string | null {
+  const candidates =
+    process.platform === "darwin"
+      ? [
+          "/opt/homebrew/bin/ollama",
+          "/usr/local/bin/ollama",
+          "/Applications/Ollama.app/Contents/Resources/ollama",
+        ]
+      : process.platform === "win32"
+        ? [join(process.env.LOCALAPPDATA ?? "", "Programs", "Ollama", "ollama.exe")]
+        : ["/usr/local/bin/ollama", "/usr/bin/ollama"];
+  return candidates.find((c) => existsSync(c)) ?? null;
+}
+
+// Where is the engine at right now? A server that answers counts as installed
+// even when it isn't the copy we manage (the user's own Ollama).
+async function ollamaStatusNow(): Promise<OllamaStatus> {
+  const env = ollamaEnv;
+  const port = ollamaPort(env);
+  const model = ollamaModelName(env);
+  const probe = await probeServer("127.0.0.1", port, undefined, 2000);
+  if (probe) {
+    const modelAvailable = isModelPulled(probe.models, model);
+    const layout = getOllamaLayout();
+    return {
+      binaryInstalled: true,
+      serverRunning: true,
+      modelAvailable,
+      models: probe.models,
+      model,
+      version: probe.version,
+      home: layout.home,
+      bin: layout.bin,
+      port,
+      ready: isSetupComplete({ binaryInstalled: true, serverRunning: true, modelAvailable }),
+    };
+  }
+  const st = await getStatus({ layout: getOllamaLayout(), env });
+  return { ...st, binaryInstalled: st.binaryInstalled || systemOllamaBinary() !== null };
+}
+
+// On launch: if nothing answers but an Ollama is installed, start it (and pull
+// the model when missing). Never downloads on its own; Settings does that.
+async function ensureOllamaRunning(): Promise<void> {
+  try {
+    const env = ollamaEnv;
+    const port = ollamaPort(env);
+    let status = await ollamaStatusNow();
+    if (!status.serverRunning) {
+      const bin = existsSync(getOllamaLayout().bin) ? getOllamaLayout().bin : systemOllamaBinary();
+      if (!bin) {
+        console.log("[ollama] no Ollama installed — Settings → AI Assistant can set one up");
+        broadcastOllamaStatus(status);
+        return;
+      }
+      console.log(`[ollama] starting ${bin}`);
+      const child = spawn(bin, ["serve"], {
+        env: { ...process.env, OLLAMA_HOST: `127.0.0.1:${port}` },
+        stdio: "ignore",
+      });
+      child.on("error", (e) => console.error("[ollama] could not start:", e));
+      child.on("exit", () => {
+        if (ollamaChild === child) ollamaChild = null;
+      });
+      ollamaChild = child;
+      await waitForPort("127.0.0.1", port, 30000);
+      status = await ollamaStatusNow();
+    }
+    broadcastOllamaStatus(status);
+  } catch (err) {
+    console.error("[ollama] ensure failed:", err);
+  }
+}
+
+async function triggerOllamaSetup(): Promise<OllamaStatus> {
+  if (ollamaSetupInProgress) return ollamaStatusNow();
+  ollamaSetupInProgress = true;
+  try {
+    await runSetup(
+      {
+        layout: getOllamaLayout(),
+        env: ollamaEnv,
+        onProgress: broadcastOllamaProgress,
+        log: (m) => console.log(m),
+      },
+      ollamaHandleRef
+    );
+    const status = await ollamaStatusNow();
+    broadcastOllamaStatus(status);
+    return status;
+  } finally {
+    ollamaSetupInProgress = false;
+  }
+}
+
+function registerOllamaIpc(): void {
+  const guard = <T,>(fn: () => Promise<T>) => async () => {
+    try {
+      return await fn();
+    } catch (err) {
+      console.error("[ollama] ipc error:", err);
+      broadcastOllamaProgress({ phase: "error", message: err instanceof Error ? err.message : String(err) });
+      return ollamaStatusNow();
+    }
+  };
+  ipcMain.handle("ollama:status", guard(ollamaStatusNow));
+  ipcMain.handle("ollama:setup", guard(triggerOllamaSetup));
+  ipcMain.handle("ollama:install", guard(triggerOllamaSetup));
+  ipcMain.handle("ollama:start", guard(async () => {
+    await ensureOllamaRunning();
+    return ollamaStatusNow();
+  }));
+  ipcMain.handle("ollama:pull", guard(async () => {
+    await ensureOllamaRunning();
+    const bin = existsSync(getOllamaLayout().bin) ? getOllamaLayout().bin : systemOllamaBinary();
+    if (bin) {
+      await pullModel({
+        binPath: bin,
+        home: getOllamaLayout().home,
+        model: ollamaModelName(ollamaEnv),
+        env: { ...process.env },
+        onProgress: broadcastOllamaProgress,
+      });
+    }
+    const status = await ollamaStatusNow();
+    broadcastOllamaStatus(status);
+    return status;
+  }));
+  ipcMain.handle("ollama:stop", guard(async () => {
+    // Only a server this app started; never someone else's Ollama.
+    await stopOllama(ollamaChild);
+    ollamaChild = null;
+    await ollamaHandleRef.handle?.stop();
+    ollamaHandleRef.handle = null;
+    const status = await ollamaStatusNow();
+    broadcastOllamaStatus(status);
+    return status;
+  }));
+}
 
 // Register the trivio:// deep-link scheme as a privileged/standard scheme so the
 // renderer can link to it and the OS routes trivio:// URLs to this app. Must run
@@ -230,6 +429,19 @@ async function startLocalServer(): Promise<string> {
     // would leave users permanently unable to sign in. See server/routers/auth.ts.
     SKIP_EMAIL_VERIFICATION: "true",
   });
+
+  // Point the server at the local Ollama engine (see applyOllamaToServerEnv).
+  applyOllamaToServerEnv(env);
+
+  // Voice input (server/services/voice.service.ts): the bundled whisper.cpp
+  // engine, and where its speech model is downloaded (survives app updates).
+  if (!env.WHISPER_BIN) {
+    const exe = process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli";
+    env.WHISPER_BIN = app.isPackaged
+      ? join(process.resourcesPath, "whisper", "bin", exe)
+      : join(appRoot(), "desktop", "whisper", "bin", exe);
+  }
+  if (!env.WHISPER_HOME) env.WHISPER_HOME = join(app.getPath("userData"), "whisper");
 
   // Uploads live in the per-user data folder, not the replaced-on-update app
   // bundle (lib/storage.ts). Carry over anything an older version left behind.
@@ -798,6 +1010,7 @@ if (!gotLock) {
     buildMenu();
     registerIpc();
     registerBackupIpc(() => backupService, () => appOrigin);
+    registerOllamaIpc();
     setupUpdater();
 
     const mode = resolveMode();
@@ -849,6 +1062,9 @@ You can also run Trivio in thin-client mode by setting DESKTOP_MODE=remote.`
       .loadURL(url)
       .catch((e) => dialog.showErrorBox("Trivio", `Failed to load ${url}:\n${String(e)}`));
 
+    // Make sure the local AI engine is up (in the background; the app doesn't wait).
+    void ensureOllamaRunning();
+
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
       else mainWindow?.focus();
@@ -860,6 +1076,11 @@ You can also run Trivio in thin-client mode by setting DESKTOP_MODE=remote.`
 // every quit path, so the app never leaves a database process behind.
 async function stopAll(): Promise<void> {
   backupService?.stopSchedule();
+  // Only servers this app started (a system Ollama someone else runs is left alone).
+  void stopOllama(ollamaChild);
+  ollamaChild = null;
+  void ollamaHandleRef.handle?.stop();
+  ollamaHandleRef.handle = null;
   stopServer();
   await stopDatabase();
 }

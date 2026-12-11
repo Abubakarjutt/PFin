@@ -84,6 +84,14 @@ extraResources:
       - "VERSION"
       - "MANIFEST.json"
       - "!**/.DS_Store"
+  # The local speech-to-text engine for chat voice input (built by
+  # `npm run fetch:whisper`). main.ts passes <resources>/whisper/bin/whisper-cli
+  # to the server as WHISPER_BIN; the speech model is downloaded at runtime.
+  - from: desktop/whisper
+    to: whisper
+    filter:
+      - "bin/**/*"
+      - "VERSION"
 
 dmg:
   artifactName: "${productName}-${version}-${arch}.${ext}"

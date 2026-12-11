@@ -5,10 +5,13 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react
 import { trpc } from "@/lib/trpc/client";
 import { useToast } from "@/lib/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { VoiceInputButton } from "./voice-input-button";
+import { ImportDialog } from "../pf/transactions/_components/import-dialog";
 import {
   MessageSquare,
   X,
   Send,
+  Paperclip,
   Loader2,
   Plus,
   Trash2,
@@ -1202,10 +1205,17 @@ export function ChatPanel() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [input]);
   const abortRef = useRef<AbortController | null>(null);
+  // What was in the box when voice text started arriving — live text is
+  // shown after it and replaced on each update.
+  const voiceBaseRef = useRef<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const { toast } = useToast();
 
   const utils = trpc.useUtils();
   const { data: orgData } = trpc.org.get.useQuery(undefined, { enabled: isOpen });
+  // Asked on every page (the chat is closed): this starts the voice engine's
+  // one-time warm-up in the background, so the first recording isn't slow.
+  trpc.voice.status.useQuery(undefined, { retry: false });
   const fmt = (v: unknown) => formatCurrency(Number(v ?? 0), orgData?.currency ?? "USD");
 
   const { data: conversations, refetch: refetchConversations } =
@@ -1440,6 +1450,19 @@ export function ChatPanel() {
     handleStreamMessage(trimmed);
   }, [input, isStreaming, handleStreamMessage]);
 
+  // Send a message the app wrote on the user's behalf (after an upload).
+  const sendAuto = useCallback(
+    (text: string) => {
+      if (isStreaming) return;
+      setMessages((prev) => [
+        ...prev,
+        { id: `temp-${Date.now()}`, role: "user", content: text, createdAt: new Date() },
+      ]);
+      handleStreamMessage(text);
+    },
+    [isStreaming, handleStreamMessage]
+  );
+
   const handleNewChat = () => {
     setConversationId(null);
     setMessages([]);
@@ -1650,6 +1673,32 @@ export function ChatPanel() {
               />
               
               <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={isStreaming}
+                onClick={() => setImportOpen(true)}
+                aria-label="Upload a statement, receipt or CSV"
+                title="Upload a statement, receipt or CSV"
+                className="shrink-0"
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
+              <VoiceInputButton
+                active={isOpen}
+                disabled={isStreaming}
+                onTranscript={(text, done) => {
+                  if (voiceBaseRef.current === null)
+                    voiceBaseRef.current = inputRef.current?.value ?? "";
+                  const base = voiceBaseRef.current;
+                  setInput(base.trim() && text ? `${base.trimEnd()} ${text}` : base || text);
+                  if (done) {
+                    voiceBaseRef.current = null;
+                    inputRef.current?.focus();
+                  }
+                }}
+              />
+              <Button
                 type="submit"
                 size="icon"
                 disabled={!input.trim() || isStreaming}
@@ -1665,6 +1714,19 @@ export function ChatPanel() {
           </div>
         </>
       )}
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        currency={orgData?.currency ?? "USD"}
+        onComplete={(info) => {
+          void utils.invalidate();
+          setImportOpen(false);
+          if (info)
+            sendAuto(
+              `I just uploaded ${info.filename ?? "a file"} and ${info.count} transaction${info.count === 1 ? " was" : "s were"} imported. Give me a short summary of what came in.`
+            );
+        }}
+      />
     </div>
   );
 }

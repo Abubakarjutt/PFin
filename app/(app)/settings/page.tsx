@@ -9,6 +9,8 @@ import { CurrencyPicker } from "./_components/currency-picker";
 import { BackupCard } from "./_components/backup-card";
 import { SmsImportCard } from "./_components/sms-import-card";
 import { CategoryRulesCard } from "./_components/category-rules-card";
+import { VoiceInputCard } from "./_components/voice-input-card";
+import { AiEngineCard } from "./_components/ai-engine-card";
 
 export default async function SettingsPage() {
   const session = await auth();
@@ -149,6 +151,12 @@ export default async function SettingsPage() {
               </div>
             </div>
           </div>
+
+          {/* Local AI engine (desktop app only) */}
+          <AiEngineCard />
+
+          {/* Voice input for the AI assistant */}
+          <VoiceInputCard />
 
           {/* Encrypted backups to the user's Google Drive (desktop app) */}
           <BackupCard />

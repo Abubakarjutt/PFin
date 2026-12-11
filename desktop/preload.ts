@@ -13,6 +13,17 @@ const CHANNELS = {
   OPEN_ITEM: "shell:openItem",
   SHOW_MESSAGE_BOX: "dialog:showMessageBox",
   DEEP_LINK: "deep-link",
+  // Ollama (local AI engine) lifecycle + notifications. The renderer never sees
+  // a Node child_process or a raw port — only status/progress snapshots and a
+  // handful of one-shot commands.
+  OLLAMA_STATUS: "ollama:status",
+  OLLAMA_SETUP: "ollama:setup",
+  OLLAMA_START: "ollama:start",
+  OLLAMA_PULL: "ollama:pull",
+  OLLAMA_INSTALL: "ollama:install",
+  OLLAMA_STOP: "ollama:stop",
+  OLLAMA_PROGRESS: "ollama:progress",
+  OLLAMA_STATUS_CHANGE: "ollama:status-change",
   // Google Drive backup. Every invoke resolves to {ok,value}|{ok:false,code,message}.
   BACKUP_STATUS: "backup:status",
   BACKUP_CONNECT: "backup:connect",
@@ -41,6 +52,53 @@ function openIntent(intent: string): void {
   // bridge, so ask the main process to load it for us.
   ipcRenderer.send("window:navigate", intent);
 }
+
+// The local AI engine sub-API. Every method is a thin, frozen wrapper over an
+// IPC channel so the renderer stays free of Node/Electron surface area. The
+// progress + status-change subscriptions return an unsubscribe function so the
+// renderer can clean up on unmount.
+const ollama = {
+  // Is the engine installed / running / model present right now?
+  status(): Promise<unknown> {
+    return ipcRenderer.invoke(CHANNELS.OLLAMA_STATUS);
+  },
+  // Full first-time setup: install binary → start server → pull model. Progress
+  // is streamed on the OLLAMA_PROGRESS channel (see onProgress); resolves with
+  // the final status.
+  setup(): Promise<unknown> {
+    return ipcRenderer.invoke(CHANNELS.OLLAMA_SETUP);
+  },
+  // Start (or ensure running) just the server.
+  start(): Promise<unknown> {
+    return ipcRenderer.invoke(CHANNELS.OLLAMA_START);
+  },
+  // Pull the configured model (starts the server if needed).
+  pull(): Promise<unknown> {
+    return ipcRenderer.invoke(CHANNELS.OLLAMA_PULL);
+  },
+  // Download + extract just the binary.
+  install(): Promise<unknown> {
+    return ipcRenderer.invoke(CHANNELS.OLLAMA_INSTALL);
+  },
+  // Stop the running server.
+  stop(): Promise<unknown> {
+    return ipcRenderer.invoke(CHANNELS.OLLAMA_STOP);
+  },
+  // Subscribe to progress emitted during setup/install/pull. Returns unsubscribe.
+  onProgress(cb: (p: unknown) => void): () => void {
+    const handler = (_e: unknown, p: unknown) => cb(p);
+    ipcRenderer.on(CHANNELS.OLLAMA_PROGRESS, handler);
+    return () => ipcRenderer.removeListener(CHANNELS.OLLAMA_PROGRESS, handler);
+  },
+  // Subscribe to status changes (broadcast when the engine state changes).
+  // Returns unsubscribe.
+  onStatusChange(cb: (s: unknown) => void): () => void {
+    const handler = (_e: unknown, s: unknown) => cb(s);
+    ipcRenderer.on(CHANNELS.OLLAMA_STATUS_CHANGE, handler);
+    return () => ipcRenderer.removeListener(CHANNELS.OLLAMA_STATUS_CHANGE, handler);
+  },
+} as const;
+
 // Google Drive backup. The main process answers {ok,value} or {ok:false,code,
 // message}. That object is returned as-is: custom Error properties (`code`) do
 // not survive contextBridge, so the renderer unwraps it and throws itself.
@@ -92,6 +150,9 @@ const api = {
   }): Promise<number> {
     return ipcRenderer.invoke(CHANNELS.SHOW_MESSAGE_BOX, options);
   },
+  // Local AI engine (Ollama + Gemma). The renderer drives setup through this
+  // only; it never touches the binary or the port directly.
+  ollama,
   backup,
   // Subscribe to trivio:// deep links delivered to this window. Returns an
   // unsubscribe function so the renderer can clean up on unmount.

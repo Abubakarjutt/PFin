@@ -42,7 +42,8 @@ function getFileCategory(file: File): FileCategory | null {
 interface ImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onComplete: () => void;
+  /** Called when an import finishes; `info` says what was imported. */
+  onComplete: (info?: { count: number; filename?: string }) => void;
   pendingBatch?: { batchId: string; items: { date: string | Date; description: string; amount: number }[] } | null;
   /** Org currency for formatting the duplicate list (defaults to USD). */
   currency?: string;
@@ -134,7 +135,7 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
         } else {
           setResultCount(data.count ?? 0);
           setState("done");
-          onComplete();
+          onComplete({ count: data.count ?? 0, filename: file?.name });
           toast.success(`${data.count} transactions imported`);
         }
       } catch (e) {
@@ -183,7 +184,7 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
               } else if (currentEvent === "done") {
                 setResultCount(d.count ?? 0);
                 setState("done");
-                onComplete();
+                onComplete({ count: d.count ?? 0, filename: file?.name });
                 toast.success(`${d.count} transactions imported`);
               } else if (currentEvent === "error") {
                 throw new Error(d.message ?? "Import error");
@@ -212,7 +213,7 @@ export function ImportDialog({ open, onOpenChange, onComplete, pendingBatch, cur
       const res = await fetch(url, { method: "POST" });
       const data = await res.json() as { count: number; skipped: number };
       setResultCount(data.count);
-      onComplete();
+      onComplete({ count: data.count, filename: file?.name });
       if (data.count === 0 && skip) {
         setState("already_imported");
       } else {

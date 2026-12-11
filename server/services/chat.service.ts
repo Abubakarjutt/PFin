@@ -55,6 +55,9 @@ const TOOL_LIST = `Available actions:
 Personal Finance Transactions:
 - add_pf_transaction: {"merchantName","amount","type":"EXPENSE|INCOME","category?","date?","description?","goal?"} — record a personal expense or income (e.g. "I spent 50 on groceries")
 - search_transactions: {"query","limit?"} — find recorded transactions by merchant or description
+Reports (read-only — use these to answer "how much / where / compared to" questions):
+- get_spending_report: {"month?":"YYYY-MM","from?":"YYYY-MM-DD","to?":"YYYY-MM-DD","groupBy?":"category|merchant","type?":"EXPENSE|INCOME","limit?"} — income, spending and net for a period (default: the current month) with a ranked breakdown and each item's share
+- get_monthly_trend: {"months?":6} — income, spending and net for each of the last N calendar months, newest first, plus the average and the biggest category change vs the previous month
 Personal Finance Budgets:
 - set_budget: {"category","limitAmount","name?","period?":"WEEKLY|MONTHLY|QUARTERLY|YEARLY"} — create or update a single category budget (period defaults to MONTHLY)
 - set_budgets: {"budgets":[{"category","limitAmount","name?","period?"},...]} — create or update several category budgets at once
@@ -258,6 +261,10 @@ export async function executeToolCall(
         return await toolSetBudgets(db, organisationId, toolCall.args);
       case "list_budgets":
         return await toolListBudgets(db, organisationId);
+      case "get_spending_report":
+        return await toolGetSpendingReport(db, organisationId, toolCall.args);
+      case "get_monthly_trend":
+        return await toolGetMonthlyTrend(db, organisationId, toolCall.args);
       // Recurring
       case "create_recurring":
         return await toolCreateRecurring(db, organisationId, toolCall.args);
@@ -843,7 +850,7 @@ export async function buildFinanceSnapshot(
       ?.budgets ?? [];
   const lines = [
     `Snapshot of the user's CURRENT month (${open.from} to ${today}), in ${currency}. Use these exact numbers; for anything older or more specific, look it up with an action.`,
-    `Income so far: ${n(income)}. Spent so far: ${n(spent)}. Net: ${n(income - spent)}.`,
+    `Income so far: ${n(income)}. Spent so far: ${n(spent)}. Net: ${n(income - spent)}.${income > 0 ? ` Savings rate (net / income): ${Math.round(((income - spent) / income) * 100)}%.` : ""}`,
     cats.length
       ? `Spending by category: ${cats.slice(0, 15).map((c) => `${c.category} ${c.total} (${c.count})`).join("; ")}.`
       : "No spending recorded this month.",
@@ -997,5 +1004,163 @@ async function toolSearchTransactions(
       type: t.type,
       amount: Number(t.amount),
     })),
+  };
+}
+
+
+// ─── Reports ──────────────────────────────────────────────────────────────────
+
+const money = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** [first day, last day] of a "YYYY-MM" month. */
+function monthBounds(month: string): [string, string] {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [`${month}-01`, `${month}-${String(last).padStart(2, "0")}`];
+}
+
+async function toolGetSpendingReport(
+  db: PrismaClient,
+  organisationId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  const today = localToday();
+  let from: string;
+  let to: string;
+  let label: string;
+  if (typeof args.month === "string" && /^\d{4}-\d{2}$/.test(args.month)) {
+    [from, to] = monthBounds(args.month);
+    label = args.month;
+  } else if (isDay(args.from) || isDay(args.to)) {
+    from = isDay(args.from) ? args.from : "1970-01-01";
+    to = isDay(args.to) ? args.to : today;
+    label = `${from} to ${to}`;
+  } else {
+    const periods = await listPeriods(db, organisationId, today);
+    const open = periods.find((p) => p.kind === "open") ?? periods[0];
+    from = open?.from ?? monthBounds(today.slice(0, 7))[0];
+    to = today;
+    label = `current month (${from} to ${to})`;
+  }
+  if (from > to) return { tool: "get_spending_report", success: false, error: "from is after to" };
+
+  const groupBy = args.groupBy === "merchant" ? "merchantName" : "category";
+  const wantIncome = String(args.type ?? "").toUpperCase() === "INCOME";
+  const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 30);
+  const where = {
+    organisationId,
+    isExcluded: false,
+    date: { gte: dateOf(from), lte: dateOf(to) },
+  };
+  const [totals, groups] = await Promise.all([
+    db.statementTransaction.groupBy({ by: ["type"], where, _sum: { amount: true }, _count: { id: true } }),
+    db.statementTransaction.groupBy({
+      by: [groupBy],
+      where: { ...where, type: wantIncome ? "CREDIT" : "DEBIT" },
+      _sum: { amount: true },
+      _count: { id: true },
+    }),
+  ]);
+  const sum = (t: "CREDIT" | "DEBIT") => money(totals.find((r) => r.type === t)?._sum.amount);
+  const income = sum("CREDIT");
+  const spent = sum("DEBIT");
+  const base = wantIncome ? income : spent;
+  const rows = groups
+    .map((g) => ({
+      name: String((g as Record<string, unknown>)[groupBy]),
+      total: money(g._sum.amount),
+      count: g._count.id,
+    }))
+    .sort((a, b) => b.total - a.total);
+  return {
+    tool: "get_spending_report",
+    success: true,
+    data: {
+      period: label,
+      from,
+      to,
+      income,
+      spent,
+      net: money(income - spent),
+      savingsRatePct: income > 0 ? Math.round(((income - spent) / income) * 100) : null,
+      showing: wantIncome ? "income" : "spending",
+      groupedBy: groupBy === "merchantName" ? "merchant" : "category",
+      items: rows.slice(0, limit).map((r) => ({
+        ...r,
+        sharePct: base > 0 ? Math.round((r.total / base) * 1000) / 10 : 0,
+      })),
+      otherItems: Math.max(0, rows.length - limit),
+    },
+  };
+}
+
+async function toolGetMonthlyTrend(
+  db: PrismaClient,
+  organisationId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  const n = Math.min(Math.max(Number(args.months) || 6, 2), 24);
+  const now = localToday();
+  let y = Number(now.slice(0, 4));
+  let m = Number(now.slice(5, 7));
+  const months: string[] = [];
+  for (let i = 0; i < n; i++) {
+    months.push(`${y}-${String(m).padStart(2, "0")}`);
+    m -= 1;
+    if (m === 0) {
+      m = 12;
+      y -= 1;
+    }
+  }
+  const rows = await Promise.all(
+    months.map(async (month) => {
+      const [from, to] = monthBounds(month);
+      const where = {
+        organisationId,
+        isExcluded: false,
+        date: { gte: dateOf(from), lte: dateOf(to) },
+      };
+      const [byType, cats] = await Promise.all([
+        db.statementTransaction.groupBy({ by: ["type"], where, _sum: { amount: true } }),
+        db.statementTransaction.groupBy({
+          by: ["category"],
+          where: { ...where, type: "DEBIT" },
+          _sum: { amount: true },
+        }),
+      ]);
+      const income = money(byType.find((r) => r.type === "CREDIT")?._sum.amount);
+      const spent = money(byType.find((r) => r.type === "DEBIT")?._sum.amount);
+      return {
+        month,
+        income,
+        spent,
+        net: money(income - spent),
+        cats: new Map(cats.map((c) => [c.category, money(c._sum.amount)])),
+      };
+    })
+  );
+  const full = rows.slice(1); // the open month is partial; average the closed ones
+  const avgSpent = full.length ? money(full.reduce((a, r) => a + r.spent, 0) / full.length) : 0;
+  const avgIncome = full.length ? money(full.reduce((a, r) => a + r.income, 0) / full.length) : 0;
+  // Biggest swing in a category between this month and last.
+  let biggest: { category: string; change: number; thisMonth: number; lastMonth: number } | null = null;
+  if (rows.length > 1) {
+    const [cur, prev] = [rows[0]!, rows[1]!];
+    for (const c of new Set([...cur.cats.keys(), ...prev.cats.keys()])) {
+      const change = money((cur.cats.get(c) ?? 0) - (prev.cats.get(c) ?? 0));
+      if (!biggest || Math.abs(change) > Math.abs(biggest.change))
+        biggest = { category: c, change, thisMonth: cur.cats.get(c) ?? 0, lastMonth: prev.cats.get(c) ?? 0 };
+    }
+  }
+  return {
+    tool: "get_monthly_trend",
+    success: true,
+    data: {
+      months: rows.map(({ cats: _c, ...r }) => r),
+      note: "The first month is the current one and may be incomplete.",
+      averagePerClosedMonth: { income: avgIncome, spent: avgSpent, net: money(avgIncome - avgSpent) },
+      biggestCategoryChange: biggest,
+    },
   };
 }
