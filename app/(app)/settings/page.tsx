@@ -30,7 +30,7 @@ export default async function SettingsPage() {
   return (
     <div className="flex min-h-full flex-col">
       {/* Header */}
-      <header className="border-border/40 sticky top-0 z-10 flex items-center justify-between gap-4 border-b px-8 py-4 backdrop-blur">
+      <header className="border-border/40 sticky top-0 z-10 flex items-center justify-between gap-4 border-b px-4 py-4 backdrop-blur md:px-8">
         <div>
           <h1 className="text-foreground font-serif text-2xl leading-tight font-medium">
             Settings
@@ -39,7 +39,7 @@ export default async function SettingsPage() {
         </div>
       </header>
 
-      <main className="max-w-2xl flex-1 px-8 py-8">
+      <main className="max-w-2xl flex-1 px-4 py-6 md:px-8 md:py-8">
         <div className="flex flex-col gap-4">
           {/* Profile */}
           <div className="border-border/40 bg-card shadow-card rounded-2xl border p-6">

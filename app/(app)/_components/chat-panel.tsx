@@ -1488,7 +1488,7 @@ export function ChatPanel() {
   }
 
   return (
-    <div className="bg-background fixed right-6 bottom-6 z-50 flex h-[600px] w-[400px] flex-col rounded-2xl border shadow-2xl">
+    <div className="bg-background fixed right-4 bottom-4 z-50 flex h-[min(600px,calc(100vh-2rem))] w-[min(400px,calc(100vw-2rem))] flex-col sm:right-6 sm:bottom-6 rounded-2xl border shadow-2xl">
       {/* Header */}
       <div className="flex items-center gap-2 border-b px-4 py-3">
         {showHistory ? (

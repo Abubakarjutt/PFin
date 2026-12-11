@@ -15,13 +15,13 @@ export default function BillingPage() {
   if (!org) {
     return (
       <div className="flex flex-col min-h-full">
-        <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-border/40 bg-background/95 backdrop-blur px-8 py-4">
+        <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-border/40 bg-background/95 backdrop-blur px-4 py-4 md:px-8">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Billing &amp; Subscription</h1>
             <p className="text-sm text-muted-foreground">Manage your plan</p>
           </div>
         </header>
-        <main className="flex-1 px-8 py-8">
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
           <div className="text-sm text-muted-foreground">Loading...</div>
         </main>
       </div>
@@ -30,14 +30,14 @@ export default function BillingPage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-border/40 bg-background/95 backdrop-blur px-8 py-4">
+      <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-border/40 bg-background/95 backdrop-blur px-4 py-4 md:px-8">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Billing &amp; Subscription</h1>
           <p className="text-sm text-muted-foreground">Manage your plan</p>
         </div>
       </header>
 
-      <main className="flex-1 px-8 py-8 max-w-lg space-y-4">
+      <main className="flex-1 px-4 py-6 md:px-8 md:py-8 max-w-lg space-y-4">
 
         {/* Plan badge */}
         <div className="flex items-center justify-between rounded-xl border border-border/40 bg-card p-4">

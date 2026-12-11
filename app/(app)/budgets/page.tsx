@@ -76,7 +76,7 @@ export default function BudgetPage() {
         }
       />
 
-      <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-8 py-6">
+      <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 md:px-8">
         {isLoading || importLegacy.isPending ? (
           <div className="flex justify-center py-20">
             <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
@@ -146,7 +146,7 @@ export default function BudgetPage() {
             <HistoryPanel currency={currency} />
           </>
         ) : (
-          <div className="rounded-2xl bg-white p-8" style={{ boxShadow: CARD_SHADOW }}>
+          <div className="rounded-2xl bg-white p-5 md:p-8" style={{ boxShadow: CARD_SHADOW }}>
             <h2 className="font-serif text-2xl">Plan your month</h2>
             <p className="text-muted-foreground mb-5 mt-1 max-w-xl text-sm">
               Tell the planner about your income and what you want from this month. It looks at your past spending and proposes a budget — you can edit it before it starts. Then every purchase is tracked against it, with advice when habits drift.

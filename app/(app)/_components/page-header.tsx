@@ -11,7 +11,7 @@ export function PageHeader({ title, description, action, className }: PageHeader
   return (
     <div className={cn(
       "sticky top-0 z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
-      "border-b border-border/40 px-8 py-4 backdrop-blur-sm bg-background/95",
+      "border-b border-border/40 px-4 py-4 md:px-8 backdrop-blur-sm bg-background/95",
       className
     )}>
       <div>
