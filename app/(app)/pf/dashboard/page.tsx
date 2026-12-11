@@ -24,6 +24,7 @@ import {
   Plus,
 } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
+import { BudgetCard } from "./budget-card";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { PayMonthPicker, usePayMonths } from "@/app/(app)/pf/_components/pay-month-picker";
 import { CATEGORY_BY_NAME } from "@/lib/categories";
@@ -289,6 +290,8 @@ export default function PfDashboardPage() {
             </>
           )}
         </div>
+
+        {payMonths.period?.kind === "open" && <BudgetCard currency={currency} />}
 
         {empty ? (
           <Card className="flex flex-col items-center py-16 text-center">

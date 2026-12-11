@@ -7,6 +7,7 @@ import { MobileHeader } from "./mobile-header";
 import { ChatPanel } from "./chat-panel";
 import { SmsNotifications } from "@/components/sms-notifications";
 import { trpc } from "@/lib/trpc/client";
+import { BudgetAlerts } from "./budget-alerts";
 
 interface Props {
   orgName: string;
@@ -42,6 +43,7 @@ export function AppShell({ orgName, children }: Props) {
 
       <main id="main-content" className="flex flex-1 flex-col overflow-hidden">
         <MobileHeader orgName={orgName} onMenuClick={() => setDrawerOpen(true)} />
+        <BudgetAlerts />
         <div className="flex-1 overflow-y-auto">{children}</div>
       </main>
       <ChatPanel />
