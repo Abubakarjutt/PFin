@@ -11,9 +11,7 @@
 // CI. Small sizes are classic 32-bit DIB (max compatibility); the 256px frame is
 // PNG-in-ICO (Windows Vista+) for a crisp large icon without a 256x256 DIB.
 //
-// Placeholder identity: a rounded-square brand tile with a vertical gradient and
-// a subtle centered check mark (accounting = reconciliation / matched). Replace
-// makeMaster() with the real brand mark for production.
+// Identity: a ledger-green rounded tile with a cream "T" over a sage ledger rule.
 
 import { writeFileSync, mkdtempSync, rmSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -201,10 +199,12 @@ function distToSeg(px, py, ax, ay, bx, by) {
 }
 
 function makeMaster(size) {
+  // Trivio PF mark: a cream "T" over a thin sage ledger rule, on a ledger-green tile.
   const rgba = new Uint8Array(size * size * 4);
-  const top = { r: 0x1b, g: 0x27, b: 0x33 };
-  const bot = { r: 0x0b, g: 0x0d, b: 0x10 };
-  const accent = { r: 0x3f, g: 0x8f, b: 0x7a };
+  const top = { r: 0x27, g: 0x7d, b: 0x56 };
+  const bot = { r: 0x0f, g: 0x45, b: 0x2d };
+  const cream = { r: 0xf4, g: 0xf3, b: 0xef };
+  const sage = { r: 0x93, g: 0xc4, b: 0xae };
 
   const pad = size * 0.09;
   const inX0 = pad;
@@ -224,13 +224,17 @@ function makeMaster(size) {
     return inRect && Math.hypot(px - clx, py - cly) <= rc + 0.5;
   }
 
-  const ax = size * 0.31,
-    ay = size * 0.49,
-    mx = size * 0.5,
-    my = size * 0.48,
-    ex = size * 0.69,
-    ey = size * 0.29;
-  const strokeHalf = size * 0.045;
+  const s = (v) => v * size;
+  const tBar = [s(0.29), s(0.35), s(0.71), s(0.35)];
+  const tStem = [s(0.5), s(0.35), s(0.5), s(0.66)];
+  const rule = [s(0.3), s(0.76), s(0.7), s(0.76)];
+  const tHalf = s(0.055);
+  const ruleHalf = s(0.013);
+  const aa = Math.max(1, size / 512);
+
+  // 0..1 coverage of a rounded segment with a soft edge.
+  const cover = (px, py, seg, half) =>
+    Math.min(1, Math.max(0, (half - distToSeg(px, py, ...seg)) / aa + 0.5));
 
   for (let y = 0; y < size; y++) {
     const t = y / size;
@@ -240,36 +244,33 @@ function makeMaster(size) {
         rgba[idx + 3] = 0;
         continue;
       }
+      const px = x + 0.5;
+      const py = y + 0.5;
 
-      const r0 = top.r + (bot.r - top.r) * t;
-      const g0 = top.g + (bot.g - top.g) * t;
-      const b0 = top.b + (bot.b - top.b) * t;
+      let r = top.r + (bot.r - top.r) * t;
+      let g = top.g + (bot.g - top.g) * t;
+      let b = top.b + (bot.b - top.b) * t;
 
       const gx = (x - size * 0.5) / size;
-      const gy = (y - size * 0.5) / size;
-      const glow = Math.max(0, 1 - (gx * gx + gy * gy) * 13);
+      const gy = (y - size * 0.4) / size;
+      const glow = Math.max(0, 1 - (gx * gx + gy * gy) * 9) * 0.18;
+      r += (255 - r) * glow;
+      g += (255 - g) * glow;
+      b += (255 - b) * glow;
 
-      const seg = Math.min(
-        distToSeg(x + 0.5, y + 0.5, ax, ay, mx, my),
-        distToSeg(x + 0.5, y + 0.5, mx, my, ex, ey)
-      );
-      const cap = Math.min(
-        Math.hypot(x + 0.5 - ax, y + 0.5 - ay),
-        Math.hypot(x + 0.5 - ex, y + 0.5 - ey)
-      );
-      const dMark = Math.min(seg, cap);
-      const onMark = dMark <= strokeHalf;
-      const edge = Math.max(0, 1 - (strokeHalf - dMark) / (size * 0.012));
+      const cs = Math.max(cover(px, py, rule, ruleHalf));
+      r += (sage.r - r) * cs;
+      g += (sage.g - g) * cs;
+      b += (sage.b - b) * cs;
 
-      if (onMark) {
-        rgba[idx] = 255;
-        rgba[idx + 1] = 255;
-        rgba[idx + 2] = 255;
-      } else {
-        rgba[idx] = r0 + (accent.r - r0) * glow * 0.35;
-        rgba[idx + 1] = g0 + (accent.g - g0) * glow * 0.35;
-        rgba[idx + 2] = b0 + (accent.b - b0) * glow * 0.35;
-      }
+      const ct = Math.max(cover(px, py, tBar, tHalf), cover(px, py, tStem, tHalf));
+      r += (cream.r - r) * ct;
+      g += (cream.g - g) * ct;
+      b += (cream.b - b) * ct;
+
+      rgba[idx] = r;
+      rgba[idx + 1] = g;
+      rgba[idx + 2] = b;
       rgba[idx + 3] = 255;
     }
   }
