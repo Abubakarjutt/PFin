@@ -314,12 +314,4 @@
     border-radius: 0 2px 2px 0;
   }
 
-  /* Status badge utility classes */
-  .status-draft    { @apply bg-gray-100 text-gray-600 ring-1 ring-gray-200; }
-  .status-sent     { @apply bg-blue-50 text-blue-700 ring-1 ring-blue-100; }
-  .status-partial  { @apply bg-amber-50 text-amber-700 ring-1 ring-amber-100; }
-  .status-paid     { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100; }
-  .status-overdue  { @apply bg-red-50 text-red-700 ring-1 ring-red-100; }
-  .status-void     { @apply bg-gray-50 text-gray-400 ring-1 ring-gray-100; }
-  .status-approved { @apply bg-violet-50 text-violet-700 ring-1 ring-violet-100; }
 }
