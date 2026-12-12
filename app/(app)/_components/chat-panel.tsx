@@ -1495,7 +1495,7 @@ export function ChatPanel() {
           <Button aria-label="Back to chat"
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="hit-area h-7 w-7"
             onClick={() => setShowHistory(false)}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -1513,7 +1513,7 @@ export function ChatPanel() {
               <Button aria-label="Chat history"
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                className="hit-area h-7 w-7"
                 onClick={() => setShowHistory(true)}
                 title="History"
               >
@@ -1522,7 +1522,7 @@ export function ChatPanel() {
               <Button aria-label="New chat"
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                className="hit-area h-7 w-7"
                 onClick={handleNewChat}
                 title="New chat"
               >
@@ -1530,7 +1530,7 @@ export function ChatPanel() {
               </Button>
             </>
           )}
-          <Button aria-label="Close chat" variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsOpen(false)}>
+          <Button aria-label="Close chat" variant="ghost" size="icon" className="hit-area h-7 w-7" onClick={() => setIsOpen(false)}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>

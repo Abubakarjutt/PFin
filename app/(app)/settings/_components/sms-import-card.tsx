@@ -93,11 +93,11 @@ export function SmsImportCard() {
           </p>
           <div className="flex gap-2">
             {getDesktop() && (
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => getDesktop()?.openExternal(FULL_DISK_ACCESS_URL)}>
+              <Button size="sm" variant="outline" className="hit-area h-7 text-xs" onClick={() => getDesktop()?.openExternal(FULL_DISK_ACCESS_URL)}>
                 Open System Settings
               </Button>
             )}
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => check.mutate()} disabled={check.isPending}>
+            <Button size="sm" variant="outline" className="hit-area h-7 text-xs" onClick={() => check.mutate()} disabled={check.isPending}>
               {check.isPending ? "Checking…" : "Check again"}
             </Button>
           </div>
@@ -118,9 +118,9 @@ export function SmsImportCard() {
             ))}
           </div>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addSender(draft); }}>
-            <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. HBL or 8250" className="h-7 text-xs" maxLength={64} />
-            <Button type="submit" size="sm" variant="outline" className="h-7 text-xs" disabled={!draft.trim() || save.isPending}>Add</Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowSuggest((v) => !v)}>
+            <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. HBL or 8250" className="hit-area h-7 text-xs" maxLength={64} />
+            <Button type="submit" size="sm" variant="outline" className="hit-area h-7 text-xs" disabled={!draft.trim() || save.isPending}>Add</Button>
+            <Button type="button" size="sm" variant="ghost" className="hit-area h-7 text-xs" onClick={() => setShowSuggest((v) => !v)}>
               Suggest senders
             </Button>
           </form>
