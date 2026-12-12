@@ -67,9 +67,11 @@ export default function GoalsPage() {
         title="Goals"
         description="Set financial targets and track your progress."
         action={
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" /> New Goal
-          </Button>
+          goals.length > 0 ? (
+            <Button size="sm" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" /> New Goal
+            </Button>
+          ) : undefined
         }
       />
 
@@ -106,11 +108,14 @@ export default function GoalsPage() {
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="animate-spin h-6 w-6 text-muted-foreground" /></div>
       ) : goals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
-          <Target className="h-10 w-10 text-muted-foreground/30" />
-          <p className="font-medium">No goals yet</p>
-          <p className="text-sm text-muted-foreground">Set a savings goal and track your progress.</p>
-          <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" /> New Goal</Button>
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
+          <Target className="h-10 w-10 text-primary/40" />
+          <p className="font-serif text-lg">Give your savings a target</p>
+          <p className="text-sm text-muted-foreground">
+            A goal is an amount and a date, like an emergency fund of 3,000 by next June. Trivio shows how much to set
+            aside each month and counts every contribution you make.
+          </p>
+          <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" /> Set your first goal</Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

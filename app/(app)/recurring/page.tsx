@@ -81,9 +81,11 @@ export default function RecurringPage() {
         title="Recurring Items"
         description="Track regular income and expenses. Mark them paid to advance the due date."
         action={
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" /> Add Recurring
-          </Button>
+          items.length > 0 ? (
+            <Button size="sm" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" /> Add Recurring
+            </Button>
+          ) : undefined
         }
       />
 
@@ -107,11 +109,14 @@ export default function RecurringPage() {
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="animate-spin h-6 w-6 text-muted-foreground" /></div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
-          <RefreshCw className="h-10 w-10 text-muted-foreground/30" />
-          <p className="font-medium">No recurring items</p>
-          <p className="text-sm text-muted-foreground">Add subscriptions, salaries, rent, or any regular income/expense.</p>
-          <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add Recurring</Button>
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
+          <RefreshCw className="h-10 w-10 text-primary/40" />
+          <p className="font-serif text-lg">List what repeats, so nothing surprises you</p>
+          <p className="text-sm text-muted-foreground">
+            Rent, salary, subscriptions, insurance. Add each one with how often it comes, and Trivio shows what is due
+            next and what your regular costs add up to each month.
+          </p>
+          <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add your first one</Button>
         </div>
       ) : (
         <div className="space-y-6">

@@ -214,7 +214,7 @@ export default function PfTransactionsPage() {
       </div>
 
       {/* Summary strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="bg-card grid grid-cols-2 overflow-hidden rounded-lg border sm:grid-cols-4 [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t sm:[&>*]:border-t-0 sm:[&>*+*]:border-l">
         {[
           {
             label: "Total Debits",
@@ -241,14 +241,12 @@ export default function PfTransactionsPage() {
             color: "text-muted-foreground",
           },
         ].map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-card rounded-lg border p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                {label}
-              </p>
-              <Icon className={`h-4 w-4 ${color}`} />
-            </div>
-            <p className={`mt-1 text-xl font-semibold ${color}`}>{value}</p>
+          <div key={label} className="px-4 py-3">
+            <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase">
+              <Icon className={`h-3.5 w-3.5 ${color}`} />
+              {label}
+            </p>
+            <p className="mt-1 font-serif text-lg font-medium tabular-nums">{value}</p>
           </div>
         ))}
       </div>

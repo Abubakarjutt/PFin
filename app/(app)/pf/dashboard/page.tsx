@@ -14,10 +14,7 @@ import {
   Cell,
 } from "recharts";
 import {
-  TrendingUp,
-  TrendingDown,
   PiggyBank,
-  CalendarDays,
   Store,
   Wallet,
   ArrowRight,
@@ -112,44 +109,30 @@ function CardTitle({
   );
 }
 
-function Kpi({
+function Glance({
   label,
   value,
   sub,
-  icon: Icon,
   color,
 }: {
   label: string;
   value: string;
   sub?: string;
-  icon: React.ElementType;
   color: string;
 }) {
   return (
-    <div
-      className="bg-card relative overflow-hidden rounded-2xl p-4 sm:p-5"
-      style={{ boxShadow: CARD_SHADOW }}
-    >
-      <div
-        className="absolute top-0 right-0 left-0 h-[3px]"
-        style={{ background: color, opacity: 0.7 }}
-      />
-      <div
-        className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl sm:mb-4"
-        style={{ background: `${color}14` }}
-      >
-        <Icon className="h-[18px] w-[18px]" style={{ color }} strokeWidth={1.75} />
-      </div>
-      <p
-        className="num font-serif text-xl leading-none font-medium tracking-tight sm:text-[1.75rem]"
-        title={value}
-      >
-        {value}
-      </p>
-      <p className="text-muted-foreground mt-2 text-xs font-semibold tracking-[0.1em] uppercase">
+    <div className="min-w-0 p-4 sm:p-5">
+      <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-[0.1em] uppercase">
+        <span
+          className="inline-block h-2 w-2 shrink-0 rounded-full"
+          style={{ background: color }}
+        />
         {label}
       </p>
-      {sub && <p className="text-muted-foreground mt-1 text-xs">{sub}</p>}
+      <p className="num mt-2 truncate font-serif text-lg font-medium sm:text-2xl" title={value}>
+        {value}
+      </p>
+      {sub && <p className="text-muted-foreground mt-1 hidden text-xs sm:block">{sub}</p>}
     </div>
   );
 }
@@ -198,7 +181,10 @@ function SliceList({
           <div className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full">
             <div
               className="h-full rounded-full"
-              style={{ width: `${Math.max(s.share * 100, 1)}%`, background: s.color ?? CHART.income }}
+              style={{
+                width: `${Math.max(s.share * 100, 1)}%`,
+                background: s.color ?? CHART.income,
+              }}
             />
           </div>
         </li>
@@ -240,27 +226,20 @@ export default function PfDashboardPage() {
       />
 
       <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 md:px-8">
-        {/* KPIs */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {payMonths.period?.kind === "open" && <BudgetCard currency={currency} />}
+
+        {/* Month at a glance */}
+        <div
+          className="bg-card grid grid-cols-3 divide-x rounded-2xl"
+          style={{ boxShadow: CARD_SHADOW }}
+        >
           {isLoading || !data ? (
-            Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[138px]" />)
+            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="m-3 h-16" />)
           ) : (
             <>
-              <Kpi
-                label="Income"
-                value={fmt(data.income)}
-                sub={periodLabel}
-                icon={TrendingUp}
-                color={CHART.income}
-              />
-              <Kpi
-                label="Expenses"
-                value={fmt(data.expenses)}
-                sub={periodLabel}
-                icon={TrendingDown}
-                color={CHART.expense}
-              />
-              <Kpi
+              <Glance label="Income" value={fmt(data.income)} color={CHART.income} />
+              <Glance label="Expenses" value={fmt(data.expenses)} color={CHART.expense} />
+              <Glance
                 label={data.net >= 0 ? "Saved" : "Overspent"}
                 value={fmt(Math.abs(data.net))}
                 sub={
@@ -268,31 +247,11 @@ export default function PfDashboardPage() {
                     ? "No income recorded"
                     : `${pct(Math.max(data.savingsRate, 0))} of income kept`
                 }
-                icon={PiggyBank}
                 color={data.net >= 0 ? CHART.positive : CHART.expense}
               />
-              {data.dailyAverage !== null ? (
-                <Kpi
-                  label="Daily spend"
-                  value={fmt(data.dailyAverage)}
-                  sub="Average per day"
-                  icon={CalendarDays}
-                  color={CHART.gold}
-                />
-              ) : (
-                <Kpi
-                  label="Transactions"
-                  value={String(data.count)}
-                  sub="All time"
-                  icon={Wallet}
-                  color={CHART.gold}
-                />
-              )}
             </>
           )}
         </div>
-
-        {payMonths.period?.kind === "open" && <BudgetCard currency={currency} />}
 
         {empty ? (
           <Card className="flex flex-col items-center py-16 text-center">

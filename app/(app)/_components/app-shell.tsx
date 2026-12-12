@@ -44,7 +44,11 @@ export function AppShell({ orgName, children }: Props) {
       <main id="main-content" className="flex flex-1 flex-col overflow-hidden">
         <MobileHeader orgName={orgName} onMenuClick={() => setDrawerOpen(true)} />
         <BudgetAlerts />
-        <div className="flex-1 overflow-y-auto">{children}</div>
+        <div className="flex-1 overflow-y-auto">
+          {children}
+          {/* keeps the last row clear of the floating chat button on phones */}
+          <div className="h-20 md:hidden" aria-hidden />
+        </div>
       </main>
       <ChatPanel />
       <SmsNotifications />

@@ -61,7 +61,7 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
           />
         </div>
       </div>
-      <div className="flex flex-col items-end gap-1 shrink-0">
+      <div className="flex items-center gap-3 shrink-0">
         <span className={`text-sm font-semibold tabular-nums ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}>
           {txn.type === "DEBIT" ? "−" : "+"}{fmt(txn.amount)}
         </span>
@@ -72,7 +72,7 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
               onDelete(txn.id);
             }
           }}
-          className="text-muted-foreground hover:text-red-500 transition-colors"
+          className="hit-area text-muted-foreground hover:text-red-500 transition-colors"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
