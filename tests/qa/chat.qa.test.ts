@@ -652,3 +652,21 @@ describe("fixing things from a list panel", () => {
     expect((await who.api.statementTransactions.list({ month: month(), limit: 50 })).items.filter((t) => t.merchantName === "Rent")).toHaveLength(1);
   });
 });
+
+describe("a local model that is too slow", () => {
+  it("is reported as slow, not as missing", async () => {
+    signedIn = u.userId;
+    script.push(() => {
+      throw new DOMException("timed out", "TimeoutError");
+    });
+    const slow = (await send({ message: "hello" })).events.error as { message: string; code?: string };
+    expect(slow.message).toMatch(/took too long/);
+    expect(slow.code).toBeUndefined();
+
+    script.push(() => {
+      throw new TypeError("fetch failed");
+    });
+    const down = (await send({ message: "hello" })).events.error as { message: string; code?: string };
+    expect(down.code).toBe("needs_setup");
+  });
+});

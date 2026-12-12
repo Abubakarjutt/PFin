@@ -240,8 +240,14 @@ async function runOllamaOnce(
       options: { temperature: attempt === 1 ? 0.2 : 0.5, num_predict: 8192 },
     }),
     signal: AbortSignal.timeout(180000),
-  }).catch(() => {
-    // Connection refused / DNS / timeout → the local Ollama isn't up yet.
+  }).catch((err: unknown) => {
+    // Running but slow (usually short of memory) is not a setup problem.
+    if (err instanceof Error && err.name === "TimeoutError") {
+      throw new Error(
+        "The local AI took too long to answer (over 3 minutes). Another app or model may be using this computer's memory. Close it and try again."
+      );
+    }
+    // Connection refused / DNS → the local Ollama isn't up yet.
     throw new NeedsSetupError(
       "The local AI assistant (Ollama + Gemma) isn't running. Set it up in Settings → AI Assistant, then try again."
     );

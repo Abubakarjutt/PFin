@@ -47,7 +47,7 @@ function networkError(e: unknown, provider: "ollama" | "gemini"): LlmError {
   if (e instanceof LlmError) return e;
   if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) {
     return new LlmError(
-      "The AI took too long to answer. Try again, or use a smaller paste."
+      "The AI took too long to answer. Another app or model may be using this computer's memory. Close it and try again, or use a smaller paste."
     );
   }
   return new LlmError(
