@@ -21,10 +21,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  // A2UI (agent-to-UI) interactive surfaces in the AI chat. Off by default; when
-  // "true"/"1", the chat compiles model-emitted <a2ui> blocks into native review
-  // surfaces instead of only prose + an approve/reject card.
-  A2UI_ENABLED: z.string().optional().transform((v) => v === "true" || v === "1"),
+  // A2UI (agent-to-UI) interactive panels in the AI chat. On unless "false"/"0".
+  A2UI_ENABLED: z.string().optional().transform((v) => v !== "false" && v !== "0"),
 });
 
 export type Env = z.infer<typeof envSchema>;

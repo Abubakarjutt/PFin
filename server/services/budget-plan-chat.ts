@@ -64,8 +64,8 @@ export interface PlanBudgetView {
   };
 }
 
-/** Per-line spend and status for the active plan, or null when there is no active plan. */
-export async function planBudgetView(db: PrismaClient, organisationId: string): Promise<PlanBudgetView | null> {
+/** The active plan tracked against this month's transactions, or null without an active plan. */
+export async function activeTracking(db: PrismaClient, organisationId: string) {
   const plan = await activePlan(db, organisationId);
   if (!plan) return null;
   const input = toInput(plan);
@@ -80,7 +80,14 @@ export async function planBudgetView(db: PrismaClient, organisationId: string): 
     if (t.type === "CREDIT") incomeSoFar += amount;
     else rows.push({ date: dayOf(t.date), merchant: t.merchantName, category: t.category, amount });
   }
-  const tr = trackPlan(input, rows, localToday(), incomeSoFar);
+  return { input, tracking: trackPlan(input, rows, localToday(), incomeSoFar) };
+}
+
+/** Per-line spend and status for the active plan, or null when there is no active plan. */
+export async function planBudgetView(db: PrismaClient, organisationId: string): Promise<PlanBudgetView | null> {
+  const active = await activeTracking(db, organisationId);
+  if (!active) return null;
+  const { input, tracking: tr } = active;
   const r2 = (n: number) => Math.round(n * 100) / 100;
   return {
     budgets: tr.lines.map((l) => ({

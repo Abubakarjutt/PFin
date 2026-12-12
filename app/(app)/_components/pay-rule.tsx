@@ -9,14 +9,17 @@ export function PayRule({
   dayNumber,
   expectedDays,
   used,
+  asOf,
 }: {
   dayNumber: number;
   expectedDays: number;
   /** Share of the plan spent so far, 1 = all of it. */
   used: number;
+  /** The day the numbers were read (YYYY-MM-DD); today when left out. */
+  asOf?: string;
 }) {
   const days = Math.max(expectedDays, dayNumber, 1);
-  const start = new Date();
+  const start = asOf ? new Date(`${asOf}T12:00:00`) : new Date();
   start.setDate(start.getDate() - (dayNumber - 1));
   const next = new Date(start);
   next.setDate(next.getDate() + expectedDays);

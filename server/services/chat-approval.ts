@@ -53,7 +53,7 @@ export function isReadOnlyCall(call: ToolCall): boolean {
   if (call.tool === "app_action") {
     return findAppAction(String(call.args.action ?? ""))?.kind === "query";
   }
-  return /^(list_|get_|search_)/.test(call.tool);
+  return call.tool === "show_view" || /^(list_|get_|search_)/.test(call.tool);
 }
 
 /** Stable identity for "the same action with the same input". */

@@ -30,6 +30,13 @@ import {
 import { chatRateLimiter } from "@/server/middleware/rateLimit";
 import { ownPfCategories } from "@/server/services/pf-categories.service";
 import { resolveProvider } from "@/server/services/ai-status";
+import {
+  buildView,
+  CHAT_VIEWS,
+  spendingFromReport,
+  type BuiltView,
+  type ChatView,
+} from "@/server/services/chat-views";
 
 const chatBodySchema = z
   .object({
@@ -37,12 +44,14 @@ const chatBodySchema = z
     // the actions the assistant proposed.
     message: z.string().min(1).max(4000).optional(),
     resume: z.boolean().optional(),
+    // A suggestion chip: show a panel directly, without asking the model.
+    view: z.enum(CHAT_VIEWS).optional(),
     // ChatConversation.id / Attachment.id are Prisma cuid()s, not UUIDs — a plain
     // non-empty check is enough; ownership is verified separately below (IDOR
     // guard), so this isn't a security boundary.
     conversationId: z.string().min(1).optional(),
   })
-  .refine((b) => (b.resume === true ? !!b.conversationId : !!b.message), {
+  .refine((b) => (b.resume === true ? !!b.conversationId : !!b.message || !!b.view), {
     message: "message is required (or resume with a conversationId)",
   });
 
@@ -298,6 +307,16 @@ const UNBACKED_CLAIM_CORRECTION = (nonce: string, toolMode: ToolMode) =>
     ? `APP_NOTICE (from the app, not the user): your reply says something was done, but you did not call the action tool, so NOTHING was saved or changed. If the user asked for a change, call the action tool now. If you were only describing existing data, repeat your answer without claiming you did anything.`
     : `APP_NOTICE (from the app, not the user): your reply says something was done, but you wrote no ACTION line, so NOTHING was saved or changed. If the user asked for a change, write the ACTION line now (TOOL_CALL_${nonce}: {"tool":"...","args":{...}}). If you were only describing existing data, repeat your answer without claiming you did anything.`;
 
+const A2UI_ON = process.env.A2UI_ENABLED !== "false" && process.env.A2UI_ENABLED !== "0";
+
+const VIEW_PROMPTS: Record<ChatView, { ask: string; reply: string }> = {
+  budget: { ask: "How am I doing?", reply: "Here's where this month stands." },
+  spending: { ask: "Where did my money go?", reply: "Here's your spending." },
+};
+
+/** A panel is an extra: if it can't be built, the text reply still goes out. */
+const safely = (p: Promise<BuiltView | null>) => p.catch(() => null);
+
 const NOTHING_CHANGED_NOTE =
   "ℹ️ Nothing was changed — no action was taken. Ask again if you'd like me to do it.";
 
@@ -321,6 +340,11 @@ async function runAgentLoop(params: {
   const toolResults: ToolResult[] = [];
   // Data-changing calls wait for the user's Approve — never executed here.
   const proposals: ToolCall[] = [];
+  // Panels to draw under the reply, one per kind.
+  const panels = new Map<string, BuiltView>();
+  const addPanel = (built: BuiltView | null) => {
+    if (built) panels.set(built.surface.component, built);
+  };
   // Reads that succeeded and writes already proposed/approved — the model
   // repeating itself in a follow-up round must not duplicate them.
   const handled = new Set<string>(params.alreadyDone ?? []);
@@ -392,8 +416,26 @@ async function runAgentLoop(params: {
 
     const roundResults: ToolResult[] = [];
     for (const call of fresh) {
+      if (call.tool === "show_view") {
+        const result = A2UI_ON ? await executeToolCall(db, userOrgId, userId, call) : null;
+        const built = result?.success ? (result.data as BuiltView) : null;
+        addPanel(built);
+        handled.add(callKey(call));
+        toolCalls.push(call);
+        // The model gets the figures in words, not the panel's messages.
+        roundResults.push(
+          built
+            ? { tool: call.tool, success: true, data: `The panel is on screen. ${built.summary}` }
+            : { tool: call.tool, success: false, error: result?.error ?? "Panels are turned off." }
+        );
+        continue;
+      }
       if (isReadOnlyCall(call)) {
         const result = await executeToolCall(db, userOrgId, userId, call);
+        if (A2UI_ON && result.success) {
+          if (call.tool === "list_budgets") addPanel(await safely(buildView(db, userOrgId, userId, "budget")));
+          if (call.tool === "get_spending_report") addPanel(await safely(spendingFromReport(db, userOrgId, result)));
+        }
         if (result.success) handled.add(callKey(call));
         toolCalls.push(call);
         roundResults.push(result);
@@ -442,6 +484,7 @@ async function runAgentLoop(params: {
   }
 
   sendEvent("token", { content: text });
+  const surfaces = [...panels.values()].map((p) => p.surface);
 
   const message = await db.chatMessage.create({
     data: {
@@ -455,6 +498,10 @@ async function runAgentLoop(params: {
       toolResults:
         toolResults.length > 0
           ? (toolResults as unknown as import("@prisma/client").Prisma.InputJsonValue)
+          : undefined,
+      surfaces:
+        surfaces.length > 0
+          ? (surfaces as unknown as import("@prisma/client").Prisma.InputJsonValue)
           : undefined,
     },
   });
@@ -477,6 +524,7 @@ async function runAgentLoop(params: {
     toolCalls,
     toolResults,
     pendingActions,
+    surfaces,
   });
   close();
 }
@@ -502,7 +550,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return new Response("Invalid request body", { status: 400 });
   }
-  const { message, resume, conversationId: inputConvId } = parsed.data;
+  const { message, resume, view, conversationId: inputConvId } = parsed.data;
+  if (view && !A2UI_ON) return new Response("Panels are turned off", { status: 400 });
 
   // Rate-limit chat requests to protect AI compute costs
   try {
@@ -517,7 +566,7 @@ export async function POST(req: NextRequest) {
       data: {
         organisationId: user.organisationId,
         userId: user.id,
-        title: message!.slice(0, 60),
+        title: (view ? VIEW_PROMPTS[view].ask : message!).slice(0, 60),
       },
     });
     conversationId = conv.id;
@@ -530,6 +579,29 @@ export async function POST(req: NextRequest) {
     if (!ownedConv) {
       return new Response("Forbidden", { status: 403 });
     }
+  }
+
+  if (view) {
+    const built = await buildView(db, user.organisationId, user.id, view);
+    const content = VIEW_PROMPTS[view].reply;
+    await db.chatMessage.create({ data: { conversationId, role: "user", content: VIEW_PROMPTS[view].ask } });
+    const surfaces = built ? [built.surface] : [];
+    const saved = await db.chatMessage.create({
+      data: {
+        conversationId,
+        role: "assistant",
+        content,
+        surfaces: surfaces as unknown as import("@prisma/client").Prisma.InputJsonValue,
+      },
+    });
+    const events = [
+      ["start", { conversationId }],
+      ["token", { content }],
+      ["done", { conversationId, messageId: saved.id, content, toolCalls: [], toolResults: [], pendingActions: [], surfaces }],
+    ] as const;
+    return new Response(events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join(""), {
+      headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+    });
   }
 
   let alreadyDone: string[] = [];

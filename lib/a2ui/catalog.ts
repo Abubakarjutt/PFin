@@ -1,0 +1,70 @@
+// Trivio's A2UI catalog: the only components a chat panel may use, and the shape of the
+// data each one takes. The app builds every message itself from the user's own figures;
+// the model never writes UI. Shared by the server (which validates) and the renderer.
+import { z } from "zod";
+
+export const A2UI_VERSION = "1.0";
+export const CATALOG_ID = "trivio:chat/v1";
+
+const amount = z.number().finite();
+const status = z.enum(["ON_TRACK", "WATCH", "OVER"]);
+
+export const componentData = {
+  BudgetOverview: z.object({
+    /** The day the figures were read, YYYY-MM-DD. */
+    asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    currency: z.string(),
+    safePerDay: amount.nullable(),
+    status,
+    dayNumber: z.number().int(),
+    expectedDays: z.number().int(),
+    daysLeft: z.number().int(),
+    spent: amount,
+    planned: amount,
+    lines: z.array(z.object({ category: z.string(), spent: amount, limit: amount, status })),
+  }),
+  SpendingBreakdown: z.object({
+    currency: z.string(),
+    period: z.string(),
+    spent: amount,
+    income: amount,
+    items: z.array(z.object({ name: z.string(), total: amount, sharePct: z.number(), count: z.number().int() })),
+    otherItems: z.number().int(),
+  }),
+  Notice: z.object({
+    title: z.string(),
+    body: z.string(),
+    /** An in-app page only. */
+    href: z.string().regex(/^\/[a-z/-]*$/).optional(),
+    linkLabel: z.string().optional(),
+  }),
+} as const;
+
+export type ComponentName = keyof typeof componentData;
+export type ComponentData<N extends ComponentName> = z.infer<(typeof componentData)[N]>;
+
+/** One panel as saved with a chat reply. */
+export interface ChatSurfaceRecord {
+  surfaceId: string;
+  /** When the figures were read; old panels are snapshots. */
+  createdAt: string;
+  component: ComponentName;
+  messages: Record<string, unknown>[];
+}
+
+/** The A2UI messages for a one-component panel. Throws if the data doesn't fit the catalog. */
+export function makeSurface<N extends ComponentName>(component: N, data: ComponentData<N>): ChatSurfaceRecord {
+  const value = componentData[component].parse(data);
+  const surfaceId = `${component}-${globalThis.crypto.randomUUID()}`;
+  const v = { version: A2UI_VERSION };
+  return {
+    surfaceId,
+    createdAt: new Date().toISOString(),
+    component,
+    messages: [
+      { ...v, createSurface: { surfaceId, catalogId: CATALOG_ID } },
+      { ...v, updateComponents: { surfaceId, components: [{ id: "root", component, data: { "@path": "/data" } }] } },
+      { ...v, updateDataModel: { surfaceId, path: "/data", value } },
+    ],
+  };
+}

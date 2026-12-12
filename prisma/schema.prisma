@@ -218,6 +218,7 @@ model ChatMessage {
   content        String
   toolCalls      Json?
   toolResults    Json?
+  surfaces       Json?
   createdAt      DateTime         @default(now())
 
   pendingActions ChatPendingAction[]

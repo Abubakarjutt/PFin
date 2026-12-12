@@ -479,3 +479,38 @@ describe("the model prefixes or invents tool names", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("panels in the chat", () => {
+  type Panel = { component: string; messages: { updateDataModel?: { value: Record<string, unknown> } }[] };
+  const panelsOf = (done: unknown) => (done as { surfaces: Panel[] }).surfaces;
+
+  it("show_view saves a panel with the report's own figures, and the model gets words only", async () => {
+    script.push(() => call("", "show_view", { view: "spending" }));
+    script.push(() => "Here's your spending.");
+    const r = await send({ message: "where did my money go?" });
+    const [panel] = panelsOf(r.done);
+    expect(panel!.component).toBe("SpendingBreakdown");
+    expect(seen.at(-1)!.at(-1)!.content).toMatch(/The panel is on screen/);
+    expect(seen.at(-1)!.at(-1)!.content).not.toMatch(/createSurface/);
+    const saved = await db.chatMessage.findFirst({
+      where: { conversationId: r.done!.conversationId, role: "assistant" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(saved!.surfaces).toHaveLength(1);
+  });
+
+  it("a suggestion chip shows its panel without calling the model", async () => {
+    const r = await send({ view: "budget" });
+    expect(r.status).toBe(200);
+    expect(seen).toHaveLength(0);
+    // This user has no plan yet, so the panel says so and links to Budgets.
+    expect(panelsOf(r.done)[0]!.component).toBe("Notice");
+  });
+
+  it("refuses a chip on someone else's conversation, and an unknown view", async () => {
+    const mine = await send({ view: "budget" });
+    const conversationId = mine.done!.conversationId;
+    expect((await send({ view: "budget", conversationId }, other.userId)).status).toBe(403);
+    expect((await send({ view: "nope" })).status).toBe(400);
+  });
+});

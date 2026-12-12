@@ -33,6 +33,8 @@ import {
   Clock,
   Users,
   Search,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 
 interface Message {
@@ -42,6 +44,7 @@ interface Message {
   toolCalls?: unknown[];
   toolResults?: ToolResult[];
   pendingActions?: PendingAction[];
+  surfaces?: ChatSurfaceRecord[];
   createdAt: Date;
 }
 
@@ -66,6 +69,8 @@ interface ToolResult {
 }
 
 import { formatCurrency } from "@/lib/utils";
+import type { ChatSurfaceRecord } from "@/lib/a2ui/catalog";
+import { ChatSurface } from "./a2ui/chat-surface";
 
 const fmtDate = (s: unknown) =>
   s
@@ -1019,6 +1024,8 @@ const CARD_TOOLS = new Set([
   "get_ap_aging",
 ]);
 
+const PANEL_TOOLS = new Set(["show_view", "list_budgets", "get_spending_report"]);
+
 function ApprovalCard({
   action,
   onDecide,
@@ -1128,8 +1135,10 @@ function MessageBubble({
   busy: boolean;
 }) {
   const isUser = message.role === "user";
+  const surfaces = message.surfaces ?? [];
   const toolResults = (message.toolResults ?? []).filter(
-    (r) => CARD_TOOLS.has(r.tool) || !r.success
+    // A panel already shows these, so their plain cards would repeat it.
+    (r) => (CARD_TOOLS.has(r.tool) || !r.success) && !(surfaces.length && PANEL_TOOLS.has(r.tool) && r.success)
   );
 
   return (
@@ -1139,7 +1148,9 @@ function MessageBubble({
       >
         {isUser ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
       </div>
-      <div className={`flex max-w-[85%] flex-col gap-2 ${isUser ? "items-end" : "items-start"}`}>
+      <div
+        className={`flex flex-col gap-2 ${surfaces.length ? "min-w-0 flex-1" : "max-w-[85%]"} ${isUser ? "items-end" : "items-start"}`}
+      >
         {message.content &&
           (stripToolCalls(message.content) ||
             (toolResults.length === 0 && !message.pendingActions?.length)) && (
@@ -1153,6 +1164,9 @@ function MessageBubble({
           )}
         {toolResults.map((r, i) => (
           <ToolResultCard key={i} result={r} fmt={fmt} />
+        ))}
+        {surfaces.map((record) => (
+          <ChatSurface key={record.surfaceId} record={record} />
         ))}
         {(message.pendingActions ?? []).map((a) => (
           <ApprovalCard key={a.id} action={a} onDecide={onDecide} disabled={busy} fmt={fmt} />
@@ -1186,6 +1200,7 @@ export function ChatPanel() {
     return () => window.removeEventListener("open-chat", handler);
   }, []);
   const [showHistory, setShowHistory] = useState(false);
+  const [wide, setWide] = useState(false);
   const [input, setInput] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -1236,6 +1251,7 @@ export function ChatPanel() {
           toolCalls: m.toolCalls as unknown[] | undefined,
           toolResults: m.toolResults as unknown as ToolResult[] | undefined,
           pendingActions: m.pendingActions as unknown as PendingAction[] | undefined,
+          surfaces: m.surfaces as unknown as ChatSurfaceRecord[] | undefined,
           createdAt: m.createdAt,
         }))
       );
@@ -1247,7 +1263,8 @@ export function ChatPanel() {
   const handleStreamMessage = useCallback(
     // userMessage null = continue the turn after the user answered the
     // assistant's proposed actions (no new user bubble).
-    async (userMessage: string | null) => {
+    // `view` asks for a panel directly (a suggestion chip), with no model call.
+    async (userMessage: string | null, view?: string) => {
       setIsStreaming(true);
       setIsThinking(true);
       setStreamingContent("");
@@ -1260,7 +1277,9 @@ export function ChatPanel() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
-            userMessage === null
+            view
+              ? { view, conversationId: conversationId ?? undefined }
+              : userMessage === null
               ? { resume: true, conversationId }
               : { message: userMessage, conversationId: conversationId ?? undefined }
           ),
@@ -1279,6 +1298,7 @@ export function ChatPanel() {
         let finalToolCalls: unknown[] = [];
         let finalToolResults: ToolResult[] = [];
         let finalPending: PendingAction[] = [];
+        let finalSurfaces: ChatSurfaceRecord[] = [];
         let streamConvId = conversationId;
 
         while (true) {
@@ -1330,6 +1350,7 @@ export function ChatPanel() {
                 finalToolCalls = (data.toolCalls as unknown[]) || [];
                 finalToolResults = (data.toolResults as ToolResult[]) || finalToolResults;
                 finalPending = (data.pendingActions as PendingAction[]) || [];
+                finalSurfaces = (data.surfaces as ChatSurfaceRecord[]) || [];
                 break;
               case "error":
                 throw new Error(data.message as string);
@@ -1346,6 +1367,7 @@ export function ChatPanel() {
             toolCalls: finalToolCalls,
             toolResults: finalToolResults,
             pendingActions: finalPending,
+            surfaces: finalSurfaces,
             createdAt: new Date(),
           },
         ]);
@@ -1450,6 +1472,15 @@ export function ChatPanel() {
     handleStreamMessage(trimmed);
   }, [input, isStreaming, handleStreamMessage]);
 
+  const showView = useCallback(
+    (view: string, label: string) => {
+      if (isStreaming) return;
+      setMessages((prev) => [...prev, { id: `temp-${Date.now()}`, role: "user", content: label, createdAt: new Date() }]);
+      void handleStreamMessage(label, view);
+    },
+    [isStreaming, handleStreamMessage]
+  );
+
   // Send a message the app wrote on the user's behalf (after an upload).
   const sendAuto = useCallback(
     (text: string) => {
@@ -1488,7 +1519,7 @@ export function ChatPanel() {
   }
 
   return (
-    <div className="bg-background fixed right-4 bottom-4 z-50 flex h-[min(600px,calc(100vh-2rem))] w-[min(400px,calc(100vw-2rem))] flex-col sm:right-6 sm:bottom-6 rounded-2xl border shadow-2xl">
+    <div className={`bg-background fixed right-4 bottom-4 z-50 flex h-[min(600px,calc(100vh-2rem))] ${wide ? "w-[min(640px,calc(100vw-2rem))]" : "w-[min(400px,calc(100vw-2rem))]"} flex-col sm:right-6 sm:bottom-6 rounded-2xl border shadow-2xl`}>
       {/* Header */}
       <div className="flex items-center gap-2 border-b px-4 py-3">
         {showHistory ? (
@@ -1530,6 +1561,16 @@ export function ChatPanel() {
               </Button>
             </>
           )}
+          <Button
+            aria-label={wide ? "Narrow chat" : "Widen chat"}
+            title={wide ? "Narrow" : "Widen"}
+            variant="ghost"
+            size="icon"
+            className="hit-area hidden h-7 w-7 sm:inline-flex"
+            onClick={() => setWide((w) => !w)}
+          >
+            {wide ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </Button>
           <Button aria-label="Close chat" variant="ghost" size="icon" className="hit-area h-7 w-7" onClick={() => setIsOpen(false)}>
             <X className="h-3.5 w-3.5" />
           </Button>
@@ -1586,10 +1627,24 @@ export function ChatPanel() {
                     through chat.
                   </p>
                 </div>
-                <div className="mt-2 grid w-full grid-cols-2 gap-2">
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {[
+                    { view: "budget", label: "How am I doing?" },
+                    { view: "spending", label: "Where did my money go?" },
+                  ].map((chip) => (
+                    <button
+                      key={chip.view}
+                      className="bg-primary/10 text-primary hover:bg-primary/15 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
+                      onClick={() => showView(chip.view, chip.label)}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid w-full grid-cols-2 gap-2">
                   {[
                     "I spent 40 on lunch today",
-                    "How am I doing against my budget?",
+                    "Set my groceries budget to 400",
                     "Show my goals",
                     "What are my recurring expenses?",
                   ].map((suggestion) => (
