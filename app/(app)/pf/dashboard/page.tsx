@@ -126,7 +126,7 @@ function Kpi({
 }) {
   return (
     <div
-      className="bg-card relative overflow-hidden rounded-2xl p-5"
+      className="bg-card relative overflow-hidden rounded-2xl p-4 sm:p-5"
       style={{ boxShadow: CARD_SHADOW }}
     >
       <div
@@ -134,13 +134,13 @@ function Kpi({
         style={{ background: color, opacity: 0.7 }}
       />
       <div
-        className="mb-4 flex h-9 w-9 items-center justify-center rounded-xl"
+        className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl sm:mb-4"
         style={{ background: `${color}14` }}
       >
         <Icon className="h-[18px] w-[18px]" style={{ color }} strokeWidth={1.75} />
       </div>
       <p
-        className="num font-serif text-[1.75rem] leading-none font-medium tracking-tight"
+        className="num font-serif text-xl leading-none font-medium tracking-tight sm:text-[1.75rem]"
         title={value}
       >
         {value}
@@ -238,9 +238,9 @@ export default function PfDashboardPage() {
         action={<PayMonthPicker {...payMonths} />}
       />
 
-      <div className="max-w-7xl space-y-6 p-4 md:p-8">
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 md:px-8">
         {/* KPIs */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {isLoading || !data ? (
             Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[138px]" />)
           ) : (

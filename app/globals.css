@@ -323,3 +323,47 @@
     animation-delay: 0ms;
   }
 }
+
+/* Stock Tailwind greens and reds map onto the brand palette, so older
+   text-emerald-* / text-red-* utilities read as Ledger Green and Alert Red. */
+@theme {
+  --color-emerald-50: #ebf5f0;
+  --color-emerald-100: #dceee5;
+  --color-emerald-200: #bfdecf;
+  --color-emerald-500: #2e7d52;
+  --color-emerald-600: #1a6644;
+  --color-emerald-700: #155239;
+  --color-emerald-800: #0f4530;
+  --color-green-50: #ebf5f0;
+  --color-green-100: #dceee5;
+  --color-green-200: #bfdecf;
+  --color-green-500: #2e7d52;
+  --color-green-600: #1a6644;
+  --color-green-700: #155239;
+  --color-red-50: #fbf1f1;
+  --color-red-100: #f6e1e1;
+  --color-red-200: #ebc4c4;
+  --color-red-500: #c05151;
+  --color-red-600: #a63f3f;
+  --color-red-700: #8e3333;
+}
+
+/* One page layout: a full-width sticky header, then content on a shared
+   72rem column so every page's left edge lines up with its title. */
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-bottom: 2rem;
+}
+.page-stack > :not(.page-header) {
+  width: calc(100% - 2rem);
+  max-width: 70rem;
+  margin-inline: auto;
+}
+@media (min-width: 768px) {
+  .page-stack > :not(.page-header) {
+    width: calc(100% - 4rem);
+    max-width: 68rem;
+  }
+}

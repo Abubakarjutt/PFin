@@ -62,7 +62,7 @@ export default function GoalsPage() {
   const totalSaved = goals.filter((g) => g.status === "ACTIVE").reduce((s, g) => s + g.currentAmount, 0);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="page-stack">
       <PageHeader
         title="Goals"
         description="Set financial targets and track your progress."

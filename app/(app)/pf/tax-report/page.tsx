@@ -59,7 +59,7 @@ export default function TaxReportPage() {
         }
       />
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto px-4 py-6 md:px-8">
         {isLoading && (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-6 w-6 animate-spin" style={{ color: "hsl(var(--muted-foreground))" }} />

@@ -48,7 +48,7 @@ export default function WatchlistsPage() {
   const breached = watchlists.filter((w) => w.isBreached);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="page-stack">
       <PageHeader
         title="Watchlists"
         description="Set spending thresholds on categories and get alerted when exceeded."

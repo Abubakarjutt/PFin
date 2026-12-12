@@ -76,7 +76,7 @@ export default function BudgetPage() {
         }
       />
 
-      <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 md:px-8">
+      <div className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 md:px-8">
         {isLoading || importLegacy.isPending ? (
           <div className="flex justify-center py-20">
             <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />

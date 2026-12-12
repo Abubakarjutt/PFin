@@ -76,7 +76,7 @@ export default function RecurringPage() {
   const inactiveItems = items.filter((i) => !i.isActive);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="page-stack">
       <PageHeader
         title="Recurring Items"
         description="Track regular income and expenses. Mark them paid to advance the due date."

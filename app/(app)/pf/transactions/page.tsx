@@ -172,7 +172,7 @@ export default function PfTransactionsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="page-stack">
       <Suspense fallback={null}>
         <BatchAutoOpen
           onBatchReady={(b) => {
