@@ -29,19 +29,20 @@ import { PageHeader } from "@/app/(app)/_components/page-header";
 import { PayMonthPicker, usePayMonths } from "@/app/(app)/pf/_components/pay-month-picker";
 import { CATEGORY_BY_NAME } from "@/lib/categories";
 import { formatCurrency } from "@/lib/utils";
+import { CHART } from "../_components/chart-colors";
 
 /* Forest-spine palette (as on the business dashboard), extended for more slices */
 const PIE_COLORS = [
-  "#1A6644",
-  "#C9A86A",
+  CHART.income,
+  CHART.gold,
   "#93C4AE",
-  "#C05151",
-  "#2E8B57",
+  CHART.expense,
+  CHART.positive,
   "#D4A854",
   "#5B7F95",
   "#8C6BA8",
 ];
-const REST_COLOR = "#B8B5AC";
+const REST_COLOR = CHART.rest;
 /** Slices after this many are folded into "Everything else" so the pie stays readable. */
 const MAX_SLICES = 7;
 
@@ -197,7 +198,7 @@ function SliceList({
           <div className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full">
             <div
               className="h-full rounded-full"
-              style={{ width: `${Math.max(s.share * 100, 1)}%`, background: s.color ?? "#1A6644" }}
+              style={{ width: `${Math.max(s.share * 100, 1)}%`, background: s.color ?? CHART.income }}
             />
           </div>
         </li>
@@ -250,14 +251,14 @@ export default function PfDashboardPage() {
                 value={fmt(data.income)}
                 sub={periodLabel}
                 icon={TrendingUp}
-                color="#1A6644"
+                color={CHART.income}
               />
               <Kpi
                 label="Expenses"
                 value={fmt(data.expenses)}
                 sub={periodLabel}
                 icon={TrendingDown}
-                color="#C05151"
+                color={CHART.expense}
               />
               <Kpi
                 label={data.net >= 0 ? "Saved" : "Overspent"}
@@ -268,7 +269,7 @@ export default function PfDashboardPage() {
                     : `${pct(Math.max(data.savingsRate, 0))} of income kept`
                 }
                 icon={PiggyBank}
-                color={data.net >= 0 ? "#2E8B57" : "#C05151"}
+                color={data.net >= 0 ? CHART.positive : CHART.expense}
               />
               {data.dailyAverage !== null ? (
                 <Kpi
@@ -276,7 +277,7 @@ export default function PfDashboardPage() {
                   value={fmt(data.dailyAverage)}
                   sub="Average per day"
                   icon={CalendarDays}
-                  color="#C9A86A"
+                  color={CHART.gold}
                 />
               ) : (
                 <Kpi
@@ -284,7 +285,7 @@ export default function PfDashboardPage() {
                   value={String(data.count)}
                   sub="All time"
                   icon={Wallet}
-                  color="#C9A86A"
+                  color={CHART.gold}
                 />
               )}
             </>
@@ -404,7 +405,7 @@ export default function PfDashboardPage() {
                       <span className="flex items-center gap-1.5">
                         <span
                           className="inline-block h-2 w-2 rounded-full"
-                          style={{ background: "#C05151" }}
+                          style={{ background: CHART.expense }}
                         />
                         Expenses
                       </span>
@@ -419,12 +420,12 @@ export default function PfDashboardPage() {
                       <XAxis
                         dataKey="from"
                         tickFormatter={shortPeriod}
-                        tick={{ fontSize: 12, fill: "#646978" }}
+                        tick={{ fontSize: 12, fill: CHART.axis }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 12, fill: "#646978" }}
+                        tick={{ fontSize: 12, fill: CHART.axis }}
                         axisLine={false}
                         tickLine={false}
                         tickFormatter={(v) => fmt(Number(v))}
@@ -439,8 +440,8 @@ export default function PfDashboardPage() {
                         contentStyle={TOOLTIP_STYLE}
                         cursor={{ fill: "rgba(228,225,216,0.4)" }}
                       />
-                      <Bar dataKey="income" fill="#1A6644" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="expenses" fill="#C05151" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="income" fill={CHART.income} radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="expenses" fill={CHART.expense} radius={[3, 3, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
