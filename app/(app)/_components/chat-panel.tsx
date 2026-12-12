@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { trpc } from "@/lib/trpc/client";
 import { useToast } from "@/lib/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -57,9 +57,14 @@ interface PendingAction {
   summary?: string | null;
   error?: string | null;
   result?: unknown;
+  editable?: EditableField[];
 }
 
-type Decide = (actionId: string, decision: "approve" | "reject") => Promise<void>;
+type Decide = (
+  actionId: string,
+  decision: "approve" | "reject",
+  edits?: Record<string, string>
+) => Promise<void>;
 
 interface ToolResult {
   tool: string;
@@ -69,8 +74,9 @@ interface ToolResult {
 }
 
 import { formatCurrency } from "@/lib/utils";
-import type { ChatSurfaceRecord } from "@/lib/a2ui/catalog";
+import { makeSurface, type ChatSurfaceRecord, type EditableField } from "@/lib/a2ui/catalog";
 import { ChatSurface } from "./a2ui/chat-surface";
+import { PanelBusy } from "./a2ui/catalog";
 
 const fmtDate = (s: unknown) =>
   s
@@ -1026,6 +1032,50 @@ const CARD_TOOLS = new Set([
 
 const PANEL_TOOLS = new Set(["show_view", "list_budgets", "get_spending_report"]);
 
+/** A pending card whose figures can be corrected, drawn as an A2UI panel. */
+function EditableApproval({
+  action,
+  onDecide,
+  disabled,
+  drafts,
+}: {
+  /** Latest unsent corrections by action id, shared with "Approve all". */
+  drafts: React.RefObject<Record<string, Record<string, string>>>;
+  action: PendingAction;
+  onDecide: Decide;
+  disabled: boolean;
+}) {
+  const record = useMemo(() => {
+    const fields = action.editable ?? [];
+    const labels = new Set(fields.map((f) => f.label));
+    // set_budgets lists every line as one text block; its fields replace it.
+    const details = action.preview.fields.filter((f) => !labels.has(f.label) && f.label !== "Budgets" && f.label !== "Limit Amount" && f.label !== "Category");
+    return makeSurface("ProposalForm", {
+      actionId: action.id,
+      title: action.preview.title,
+      warning: action.preview.warning,
+      fields,
+      details,
+    });
+  }, [action]);
+  return (
+    <PanelBusy.Provider value={disabled}>
+    <ChatSurface
+      record={record}
+      dated={false}
+      onAction={({ name, context }) => {
+        if (context.actionId !== action.id) return;
+        if (name === "reject_action") return void onDecide(action.id, "reject");
+        if (name !== "approve_action" && name !== "edit_action") return;
+        const edits = JSON.parse(String(context.edits ?? "{}")) as Record<string, string>;
+        drafts.current[action.id] = edits;
+        if (name === "approve_action") void onDecide(action.id, "approve", edits);
+      }}
+    />
+    </PanelBusy.Provider>
+  );
+}
+
 function ApprovalCard({
   action,
   onDecide,
@@ -1134,6 +1184,7 @@ function MessageBubble({
   onDecide: Decide;
   busy: boolean;
 }) {
+  const drafts = useRef<Record<string, Record<string, string>>>({});
   const isUser = message.role === "user";
   const surfaces = message.surfaces ?? [];
   const toolResults = (message.toolResults ?? []).filter(
@@ -1149,7 +1200,7 @@ function MessageBubble({
         {isUser ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
       </div>
       <div
-        className={`flex flex-col gap-2 ${surfaces.length ? "min-w-0 flex-1" : "max-w-[85%]"} ${isUser ? "items-end" : "items-start"}`}
+        className={`flex flex-col gap-2 ${surfaces.length || message.pendingActions?.some((a) => a.editable?.length) ? "min-w-0 flex-1" : "max-w-[85%]"} ${isUser ? "items-end" : "items-start"}`}
       >
         {message.content &&
           (stripToolCalls(message.content) ||
@@ -1169,7 +1220,11 @@ function MessageBubble({
           <ChatSurface key={record.surfaceId} record={record} />
         ))}
         {(message.pendingActions ?? []).map((a) => (
-          <ApprovalCard key={a.id} action={a} onDecide={onDecide} disabled={busy} fmt={fmt} />
+          a.status === "PENDING" && a.editable?.length ? (
+            <EditableApproval key={a.id} action={a} onDecide={onDecide} disabled={busy} drafts={drafts} />
+          ) : (
+            <ApprovalCard key={a.id} action={a} onDecide={onDecide} disabled={busy} fmt={fmt} />
+          )
         ))}
         {(message.pendingActions ?? []).filter((a) => a.status === "PENDING").length > 1 && (
           <Button
@@ -1179,7 +1234,7 @@ function MessageBubble({
             disabled={busy}
             onClick={async () => {
               for (const a of message.pendingActions ?? []) {
-                if (a.status === "PENDING") await onDecide(a.id, "approve");
+                if (a.status === "PENDING") await onDecide(a.id, "approve", drafts.current[a.id]);
               }
             }}
           >
@@ -1406,19 +1461,25 @@ export function ChatPanel() {
     );
 
   const decideAction = useCallback<Decide>(
-    async (actionId, decision) => {
+    async (actionId, decision, edits) => {
       const current = messages
         .flatMap((m) => m.pendingActions ?? [])
         .find((a) => a.id === actionId);
-      if (current && decision === "approve") setActionState({ ...current, status: "EXECUTING" });
+      const corrected = Object.keys(edits ?? {}).length > 0;
+      // A corrected card stays on screen until the server accepts it, so a refusal
+      // doesn't wipe what was typed. Double submits are stopped server-side.
+      if (current && decision === "approve" && !corrected) setActionState({ ...current, status: "EXECUTING" });
       try {
         const res = await fetch("/api/chat/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: actionId, decision }),
+          body: JSON.stringify({ id: actionId, decision, edits }),
           credentials: "include",
         });
-        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+        // 422 carries the reason a corrected value was refused.
+        if (!res.ok) {
+          throw new Error(res.status === 422 ? await res.text() : `Server returned ${res.status}`);
+        }
         const { action, resume } = (await res.json()) as {
           action: PendingAction;
           resume: boolean;
@@ -1430,7 +1491,7 @@ export function ChatPanel() {
         // Multi-step requests carry on (e.g. add stages to the new pipeline).
         if (resume) void handleStreamMessage(null);
       } catch (err) {
-        if (current) setActionState(current);
+        if (current && !corrected) setActionState(current);
         toast({
           variant: "destructive",
           title: (err as Error).message || "Couldn't update the action",

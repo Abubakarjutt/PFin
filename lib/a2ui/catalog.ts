@@ -9,6 +9,14 @@ export const CATALOG_ID = "trivio:chat/v1";
 const amount = z.number().finite();
 const status = z.enum(["ON_TRACK", "WATCH", "OVER"]);
 
+const editableField = z.object({
+  key: z.string(),
+  label: z.string(),
+  type: z.enum(["text", "number", "date", "category"]),
+  value: z.string(),
+});
+export type EditableField = z.infer<typeof editableField>;
+
 export const componentData = {
   BudgetOverview: z.object({
     /** The day the figures were read, YYYY-MM-DD. */
@@ -30,6 +38,15 @@ export const componentData = {
     income: amount,
     items: z.array(z.object({ name: z.string(), total: amount, sharePct: z.number(), count: z.number().int() })),
     otherItems: z.number().int(),
+  }),
+  /** A proposed change the user can correct before approving it. */
+  ProposalForm: z.object({
+    actionId: z.string(),
+    title: z.string(),
+    warning: z.string().optional(),
+    fields: z.array(editableField),
+    /** Shown but not editable. */
+    details: z.array(z.object({ label: z.string(), value: z.string() })),
   }),
   Notice: z.object({
     title: z.string(),

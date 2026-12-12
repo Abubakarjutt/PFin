@@ -514,3 +514,48 @@ describe("panels in the chat", () => {
     expect((await send({ view: "nope" })).status).toBe(400);
   });
 });
+
+describe("correcting a card before approving", () => {
+  const propose = async (merchantName: string) => {
+    script.push(() => call("", "add_pf_transaction", spend(merchantName, 40)));
+    script.push(() => "Please approve.");
+    const r = await send({ message: `spent 40 at ${merchantName}` });
+    return r.done!.pendingActions[0]!;
+  };
+  const approveWith = async (id: string, edits: Record<string, string>, as = signedIn) => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: as } } as never);
+    return actions.POST(
+      new Request("http://app/api/chat/actions", {
+        method: "POST",
+        body: JSON.stringify({ id, decision: "approve", edits }),
+      }) as never
+    );
+  };
+  const rowsFor = async (merchantName: string) =>
+    (await u.api.statementTransactions.list({ month: month(), limit: 100 })).items.filter(
+      (t) => t.merchantName === merchantName
+    );
+
+  it("writes the corrected figures once, shows them on the card, and doesn't resume the model", async () => {
+    const card = await propose("Edit Mart");
+    const res = await approveWith(card.id, { amount: "44.5" });
+    const body = (await res.json()) as { resume: boolean; action: { status: string; preview: { fields: { label: string; value: string }[] } } };
+    expect(body.action.status).toBe("APPROVED");
+    expect(body.resume).toBe(false);
+    expect(body.action.preview.fields.find((f) => f.label === "Amount")!.value).toBe("44.5");
+    await approveWith(card.id, { amount: "99" });
+    const rows = await rowsFor("Edit Mart");
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0]!.amount)).toBe(44.5);
+  });
+
+  it("leaves the card pending when a value or field is refused", async () => {
+    const card = await propose("Refused Mart");
+    expect((await approveWith(card.id, { amount: "-5" })).status).toBe(422);
+    expect((await approveWith(card.id, { type: "INCOME" })).status).toBe(422);
+    expect((await approveWith(card.id, { amount: "1" }, other.userId)).status).toBe(404);
+    const row = await db.chatPendingAction.findUniqueOrThrow({ where: { id: card.id } });
+    expect(row.status).toBe("PENDING");
+    expect(await rowsFor("Refused Mart")).toHaveLength(0);
+  });
+});

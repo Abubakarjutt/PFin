@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createTRPCRouter, orgProcedure } from "../trpc";
 import { getAiStatus, type AiStatus } from "../services/ai-status";
+import { withEditable } from "../services/chat-edits";
 
 export const chatRouter = createTRPCRouter({
   getConversation: orgProcedure
@@ -24,6 +25,7 @@ export const chatRouter = createTRPCRouter({
                   summary: true,
                   error: true,
                   result: true,
+                  args: true,
                 },
               },
             },
@@ -31,7 +33,10 @@ export const chatRouter = createTRPCRouter({
         },
       });
       if (!conv) return null;
-      return conv;
+      return {
+        ...conv,
+        messages: conv.messages.map((m) => ({ ...m, pendingActions: m.pendingActions.map(withEditable) })),
+      };
     }),
 
   listConversations: orgProcedure.query(async ({ ctx }) => {

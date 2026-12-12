@@ -2,6 +2,8 @@
 // user must Approve or Reject (CLAUDE.md: AI output is never auto-saved).
 // Reads (lists, lookups, reports) still run immediately so the model can find
 // ids and answer questions.
+import type { EditableField } from "@/lib/a2ui/catalog";
+import { applyEdits, withEditable } from "./chat-edits";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { executeToolCall, localDateString, NAMED_TOOLS, resolvePfCategory } from "./chat.service";
 import { guessPfCategory, resolveBudgetCategory } from "./pf-categories.service";
@@ -26,6 +28,8 @@ export interface PendingActionView {
   summary?: string | null;
   error?: string | null;
   result?: unknown;
+  /** The fields a pending card lets the user correct before approving. */
+  editable?: EditableField[];
 }
 
 /**
@@ -221,10 +225,13 @@ type PendingRow = {
   summary: string | null;
   error: string | null;
   result: Prisma.JsonValue | null;
+  args?: Prisma.JsonValue;
 };
 
 export function toView(row: PendingRow): PendingActionView {
+  const { editable } = withEditable(row);
   return {
+    ...(editable ? { editable } : {}),
     id: row.id,
     tool: row.tool,
     preview: row.preview as unknown as ProposalPreview,
@@ -291,6 +298,27 @@ export async function describeProposalFor(
   return preview;
 }
 
+/** A change on the card that can't be accepted; the card stays pending. */
+export class InvalidEdit extends Error {}
+
+/** The new args and card for the user's corrections, checked like any new proposal. */
+async function editedProposal(
+  db: PrismaClient,
+  organisationId: string,
+  row: { tool: string; args: Prisma.JsonValue },
+  edits: Record<string, string>
+) {
+  const applied = applyEdits(row.tool, row.args as Record<string, unknown>, edits);
+  if ("error" in applied) throw new InvalidEdit(applied.error);
+  const call = { tool: row.tool, args: applied.args };
+  const problem = validateProposal(call) ?? (await checkProposalRefs(db, organisationId, call));
+  if (problem) throw new InvalidEdit(problem);
+  return {
+    args: call.args as Prisma.InputJsonValue,
+    preview: (await describeProposalFor(db, organisationId, call)) as unknown as Prisma.InputJsonValue,
+  };
+}
+
 export class PendingActionNotFound extends Error {
   constructor() {
     super("Action not found");
@@ -304,12 +332,26 @@ export class PendingActionNotFound extends Error {
  */
 export async function approvePendingAction(
   db: PrismaClient,
-  params: { id: string; organisationId: string; userId: string }
+  params: {
+    id: string;
+    organisationId: string;
+    userId: string;
+    /** The user's corrections, by field key. */
+    edits?: Record<string, string>;
+  }
 ): Promise<{ action: PendingActionView; executed: boolean; messageId: string }> {
   const scope = { id: params.id, organisationId: params.organisationId, userId: params.userId };
+  const hasEdits = Object.keys(params.edits ?? {}).length > 0;
+  const before = hasEdits
+    ? await db.chatPendingAction.findFirst({ where: { ...scope, status: "PENDING" } })
+    : null;
+  // Checked before claiming, so a rejected value leaves the card as it was.
+  const changes = before
+    ? await editedProposal(db, params.organisationId, before, params.edits!)
+    : {};
   const claim = await db.chatPendingAction.updateMany({
     where: { ...scope, status: "PENDING" },
-    data: { status: "EXECUTING" },
+    data: { ...changes, status: "EXECUTING" },
   });
   if (claim.count !== 1) {
     const existing = await db.chatPendingAction.findFirst({ where: scope });

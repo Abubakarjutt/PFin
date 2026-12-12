@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   approvePendingAction,
+  InvalidEdit,
   PendingActionNotFound,
   rejectPendingAction,
 } from "@/server/services/chat-approval";
@@ -13,6 +14,8 @@ import {
 const bodySchema = z.object({
   id: z.string().min(1),
   decision: z.enum(["approve", "reject"]),
+  // Corrections made on the card. Only the fields the card offers are accepted.
+  edits: z.record(z.string().max(40), z.string().max(200)).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -32,7 +35,7 @@ export async function POST(req: NextRequest) {
   try {
     const { action, messageId } =
       parsed.data.decision === "approve"
-        ? await approvePendingAction(db, scope)
+        ? await approvePendingAction(db, { ...scope, edits: parsed.data.edits })
         : await rejectPendingAction(db, scope);
 
     // Continue the conversation once every proposal on that reply has an
@@ -45,8 +48,12 @@ export async function POST(req: NextRequest) {
     const allAnswered = siblings.every((s) => s.status !== "PENDING" && s.status !== "EXECUTING");
     const anyActed = siblings.some((s) => s.status === "APPROVED" || s.status === "FAILED");
 
-    return Response.json({ action, resume: allAnswered && anyActed });
+    // After a correction the assistant doesn't carry on: a small model tends to
+    // propose its original figures again.
+    const edited = Object.keys(parsed.data.edits ?? {}).length > 0;
+    return Response.json({ action, resume: allAnswered && anyActed && !edited });
   } catch (err) {
+    if (err instanceof InvalidEdit) return new Response(err.message, { status: 422 });
     if (err instanceof PendingActionNotFound) return new Response("Not found", { status: 404 });
     throw err;
   }

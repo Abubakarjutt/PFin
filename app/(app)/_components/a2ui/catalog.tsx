@@ -1,11 +1,12 @@
 "use client";
 // The React side of Trivio's A2UI catalog. Each component gets one validated `data` prop.
 
+import { createContext, useContext, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Catalog } from "@a2ui/web_core";
 import { CommonSchemas } from "@a2ui/web_core/v1_0";
-import { createComponentImplementation } from "@a2ui/react";
+import { createComponentImplementation, useA2uiSurface } from "@a2ui/react";
 import { z } from "zod";
 import {
   A2UI_VERSION,
@@ -17,6 +18,9 @@ import {
 import { formatCurrency } from "@/lib/utils";
 import { COLORS, textTone } from "@/app/(app)/budgets/_components/types";
 import { PayRule } from "@/app/(app)/_components/pay-rule";
+import { CategoryPicker } from "@/app/(app)/pf/transactions/_components/category-picker";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const tone = (s: "ON_TRACK" | "WATCH" | "OVER") =>
   s === "OVER" ? COLORS.red : s === "WATCH" ? COLORS.amber : COLORS.green;
@@ -119,6 +123,98 @@ function SpendingBreakdown({ data }: { data: ComponentData<"SpendingBreakdown"> 
   );
 }
 
+/** Send a user's click to whoever drew the panel. */
+function useDispatch() {
+  const surface = useA2uiSurface();
+  return (name: string, context: Record<string, unknown>) =>
+    void surface?.dispatchAction({ event: { name, context } }, "root");
+}
+
+/** True while the chat is busy. Not panel data: changing it must not rebuild a half-filled form. */
+export const PanelBusy = createContext(false);
+
+function ProposalForm({ data }: { data: ComponentData<"ProposalForm"> }) {
+  const dispatch = useDispatch();
+  const [values, setValues] = useState(() => Object.fromEntries(data.fields.map((f) => [f.key, f.value])));
+  const busy = useContext(PanelBusy);
+  const editsIn = (all: Record<string, string>) =>
+    JSON.stringify(Object.fromEntries(data.fields.filter((f) => all[f.key] !== f.value).map((f) => [f.key, all[f.key]!])));
+  const set = (key: string, value: string) => {
+    const next = { ...values, [key]: value };
+    setValues(next);
+    // The chat keeps the latest corrections, so "Approve all" includes them.
+    dispatch("edit_action", { actionId: data.actionId, edits: editsIn(next) });
+  };
+  return (
+    <form
+      className="border-amber-200 bg-amber-50 w-full rounded-xl border px-3.5 py-3 text-xs"
+      data-testid="chat-approval-card"
+      data-status="PENDING"
+      onSubmit={(e) => {
+        e.preventDefault();
+        dispatch("approve_action", { actionId: data.actionId, edits: editsIn(values) });
+      }}
+    >
+      <p className="mb-2 font-semibold">{data.title}</p>
+      <div className="space-y-2">
+        {data.fields.map((f) => {
+          const id = `${data.actionId}-${f.key}`;
+          return (
+            <div key={f.key} role="group" aria-label={f.label} className="grid grid-cols-[6.5rem_1fr] items-center gap-2">
+              <label htmlFor={id} className="text-muted-foreground truncate">
+                {f.label}
+              </label>
+              {f.type === "category" ? (
+                <CategoryPicker
+                  value={values[f.key]!}
+                  onChange={(c) => set(f.key, c)}
+                  triggerClassName="bg-card h-8 w-full justify-between rounded-lg border px-2 text-xs"
+                />
+              ) : (
+                <Input
+                  id={id}
+                  className={`bg-card h-8 text-xs ${f.type === "number" ? "num" : ""}`}
+                  type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+                  step={f.type === "number" ? "0.01" : undefined}
+                  min={f.type === "number" ? "0.01" : undefined}
+                  required
+                  value={values[f.key]}
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {data.details.map((d) => (
+        <p key={d.label} className="text-muted-foreground mt-2">
+          {d.label}: <span className="text-foreground">{d.value}</span>
+        </p>
+      ))}
+      {data.warning && (
+        <p className="mt-2 rounded-md bg-amber-100 px-2 py-1.5 font-medium text-amber-900" role="note" data-testid="chat-approval-warning">
+          {data.warning}
+        </p>
+      )}
+      <div className="mt-3 flex gap-2">
+        <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>
+          Approve
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-8 text-xs"
+          disabled={busy}
+          onClick={() => dispatch("reject_action", { actionId: data.actionId })}
+        >
+          Reject
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function Notice({ data }: { data: ComponentData<"Notice"> }) {
   return (
     <div className="bg-card rounded-xl border p-4">
@@ -132,6 +228,7 @@ function Notice({ data }: { data: ComponentData<"Notice"> }) {
 const views: { [N in ComponentName]: React.FC<{ data: ComponentData<N> }> } = {
   BudgetOverview,
   SpendingBreakdown,
+  ProposalForm,
   Notice,
 };
 
