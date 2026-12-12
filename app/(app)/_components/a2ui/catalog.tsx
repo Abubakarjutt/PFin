@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { Catalog } from "@a2ui/web_core";
 import { CommonSchemas } from "@a2ui/web_core/v1_0";
 import { createComponentImplementation, useA2uiSurface } from "@a2ui/react";
@@ -215,6 +215,162 @@ function ProposalForm({ data }: { data: ComponentData<"ProposalForm"> }) {
   );
 }
 
+/** What the chat is doing with a plan panel's request. */
+export interface PlanStatus {
+  pending: "save" | "start" | "generate" | null;
+  done: string | null;
+  error: string | null;
+}
+export const PlanStatusContext = createContext<PlanStatus>({ pending: null, done: null, error: null });
+
+type PlanRow = { key: string; category: string; limit: string; tier: ComponentData<"PlanBuilder">["lines"][number]["tier"]; rationale: string | null; maxPerWeek: number | null };
+
+function PlanBuilder({ data }: { data: ComponentData<"PlanBuilder"> }) {
+  const dispatch = useDispatch();
+  const status = useContext(PlanStatusContext);
+  const busy = useContext(PanelBusy) || status.pending !== null;
+  const fmt = (n: number) => formatCurrency(n, data.currency);
+  const [income, setIncome] = useState(data.income ? String(data.income) : "");
+  const [savings, setSavings] = useState(data.savings ? String(data.savings) : "");
+  const [rows, setRows] = useState<PlanRow[]>(() => data.lines.map((l) => ({ ...l, key: l.category, limit: String(l.limit) })));
+  const [instructions, setInstructions] = useState("");
+
+  const num = (s: string) => (Number.isFinite(parseFloat(s)) ? Math.max(0, parseFloat(s)) : 0);
+  const total = rows.reduce((s, r) => s + num(r.limit), 0);
+  const left = num(income) - num(savings) - total;
+  const over = left < -0.005;
+
+  const submit = (start: boolean) =>
+    dispatch(start ? "plan_start" : "plan_save", {
+      plan: JSON.stringify({
+        basis: data.basis,
+        expectedIncome: num(income),
+        savingsTarget: num(savings),
+        lines: rows
+          .filter((r) => num(r.limit) > 0)
+          .map((r) => ({ category: r.category, limit: num(r.limit), tier: r.tier, rationale: r.rationale, maxPerWeek: r.maxPerWeek })),
+      }),
+    });
+
+  if (status.done) {
+    return (
+      <div className="bg-card rounded-xl border p-4" role="status">
+        <p className="text-sm font-medium">{status.done}</p>
+        <PanelLink href="/budgets">Open Budgets</PanelLink>
+      </div>
+    );
+  }
+
+  const heading = { draft: "Your draft plan", active: "Change this month's plan", new: "Plan this month" }[data.kind];
+  return (
+    <div className="bg-card rounded-xl border p-4 text-xs">
+      <p className="text-sm font-medium">{heading}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label className="space-y-1">
+          <span className="text-muted-foreground">Income this month</span>
+          <Input className="num h-8 text-xs" type="number" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-muted-foreground">Set aside as savings</span>
+          <Input className="num h-8 text-xs" type="number" min="0" step="0.01" value={savings} onChange={(e) => setSavings(e.target.value)} />
+        </label>
+      </div>
+
+      <ul className="mt-3 space-y-2">
+        {rows.map((r) => (
+          <li key={r.key} className="grid grid-cols-[1fr_5.25rem_auto] items-center gap-2">
+            <span className="truncate" title={r.rationale ?? r.category}>
+              {r.category}
+            </span>
+            <Input
+              aria-label={`Limit for ${r.category}`}
+              className="num h-8 text-right text-xs"
+              type="number"
+              min="0"
+              step="0.01"
+              value={r.limit}
+              onChange={(e) => setRows((rs) => rs.map((x) => (x.key === r.key ? { ...x, limit: e.target.value } : x)))}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="hit-area h-7 w-7"
+              aria-label={`Remove ${r.category}`}
+              onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2">
+        <CategoryPicker
+          value="Add a category"
+          onChange={(c) =>
+            setRows((rs) =>
+              rs.some((r) => r.category.toLowerCase() === c.toLowerCase())
+                ? rs
+                : [...rs, { key: c, category: c, limit: "", tier: "FLEXIBLE", rationale: null, maxPerWeek: null }]
+            )
+          }
+          triggerClassName="h-8 w-full justify-between rounded-lg border border-dashed px-2 text-xs"
+        />
+      </div>
+
+      <p className="mt-3 flex items-baseline justify-between gap-2 border-t pt-3" role="status">
+        <span className="text-muted-foreground">
+          Limits <span className="num text-foreground">{fmt(total)}</span>
+        </span>
+        <span className="font-medium" style={{ color: textTone(over ? COLORS.red : COLORS.green) }}>
+          <span className="num">{fmt(Math.abs(left))}</span> {over ? "over your income" : "left to assign"}
+        </span>
+      </p>
+
+      {status.error && (
+        <p className="mt-2 rounded-md px-2 py-1.5 font-medium" style={{ color: textTone(COLORS.red), background: `${COLORS.red}14` }} role="alert">
+          {status.error}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" size="sm" className="h-8 text-xs" disabled={busy || over || !rows.some((r) => num(r.limit) > 0)} onClick={() => submit(true)}>
+          {status.pending === "start" ? "Starting…" : data.kind === "active" ? "Use this plan" : "Start tracking"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={busy} onClick={() => submit(false)}>
+          {status.pending === "save" ? "Saving…" : "Save as draft"}
+        </Button>
+      </div>
+
+      {/* Asking the planner replaces a draft, so it's only offered when there is none. */}
+      {data.kind !== "draft" && (
+        <div className="mt-3 border-t pt-3">
+          <label className="space-y-1">
+            <span className="text-muted-foreground">Or describe your month and let the planner draft it</span>
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              placeholder="Save 20% and keep eating out to once a week"
+              className="border-input bg-background focus-visible:ring-ring w-full resize-y rounded-lg border px-2 py-1.5 text-xs outline-none focus-visible:ring-2"
+            />
+          </label>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-1 h-8 text-xs"
+            disabled={busy || !instructions.trim()}
+            onClick={() => dispatch("plan_generate", { instructions, adjust: data.kind === "active" })}
+          >
+            {status.pending === "generate" ? "Planning… this can take a minute" : "Draft with AI"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Notice({ data }: { data: ComponentData<"Notice"> }) {
   return (
     <div className="bg-card rounded-xl border p-4">
@@ -229,6 +385,7 @@ const views: { [N in ComponentName]: React.FC<{ data: ComponentData<N> }> } = {
   BudgetOverview,
   SpendingBreakdown,
   ProposalForm,
+  PlanBuilder,
   Notice,
 };
 

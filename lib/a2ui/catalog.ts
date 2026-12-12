@@ -48,6 +48,23 @@ export const componentData = {
     /** Shown but not editable. */
     details: z.array(z.object({ label: z.string(), value: z.string() })),
   }),
+  /** The month's plan, editable. Saved only by the user's buttons. */
+  PlanBuilder: z.object({
+    basis: z.string(),
+    kind: z.enum(["draft", "active", "new"]),
+    currency: z.string(),
+    income: amount,
+    savings: amount,
+    lines: z.array(
+      z.object({
+        category: z.string(),
+        limit: amount,
+        tier: z.enum(["ESSENTIAL", "FLEXIBLE", "DISCRETIONARY"]),
+        rationale: z.string().nullable(),
+        maxPerWeek: z.number().int().nullable(),
+      })
+    ),
+  }),
   Notice: z.object({
     title: z.string(),
     body: z.string(),

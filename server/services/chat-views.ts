@@ -3,10 +3,11 @@
 import type { PrismaClient } from "@prisma/client";
 import { makeSurface, type ChatSurfaceRecord } from "@/lib/a2ui/catalog";
 import { activeTracking } from "./budget-plan-chat";
+import { planForEditing } from "./plan-editing";
 import { localToday } from "./pf-cycle.service";
 import { executeToolCall, type ToolResult } from "./chat.service";
 
-export const CHAT_VIEWS = ["budget", "spending"] as const;
+export const CHAT_VIEWS = ["budget", "spending", "plan"] as const;
 export type ChatView = (typeof CHAT_VIEWS)[number];
 
 export const isChatView = (v: unknown): v is ChatView => (CHAT_VIEWS as readonly unknown[]).includes(v);
@@ -56,6 +57,29 @@ async function budgetView(db: PrismaClient, organisationId: string): Promise<Bui
   };
 }
 
+async function planView(db: PrismaClient, organisationId: string): Promise<BuiltView> {
+  const { kind, plan, basis } = await planForEditing(db, organisationId);
+  const data = {
+    basis,
+    kind,
+    currency: await currencyOf(db, organisationId),
+    income: plan ? Number(plan.expectedIncome) : 0,
+    savings: plan ? Number(plan.savingsTarget) : 0,
+    lines: (plan?.lines ?? []).map((l) => ({
+      category: l.category,
+      limit: Number(l.limitAmount),
+      tier: l.tier,
+      rationale: l.rationale,
+      maxPerWeek: l.maxPerWeek,
+    })),
+  };
+  const what = { draft: "the unfinished draft plan", active: "this month's plan", new: "a new, empty plan" }[kind];
+  return {
+    surface: makeSurface("PlanBuilder", data),
+    summary: `An editor for ${what} is on screen. Nothing is saved until the user presses a button in it.`,
+  };
+}
+
 interface Report {
   period: string;
   income: number;
@@ -97,6 +121,7 @@ export async function buildView(
   view: ChatView
 ): Promise<BuiltView | null> {
   if (view === "budget") return budgetView(db, organisationId);
+  if (view === "plan") return planView(db, organisationId);
   const report = await executeToolCall(db, organisationId, userId, { tool: "get_spending_report", args: {} });
   return spendingFromReport(db, organisationId, report);
 }

@@ -559,3 +559,59 @@ describe("correcting a card before approving", () => {
     expect(await rowsFor("Refused Mart")).toHaveLength(0);
   });
 });
+
+describe("planning the month from a chat panel", () => {
+  type Built = { basis: string; kind: string; lines: { category: string; limit: number }[] };
+  const planPanel = async () => {
+    const r = await send({ view: "plan" });
+    const [panel] = (r.done as unknown as { surfaces: { component: string; messages: { updateDataModel?: { value: Built } }[] }[] }).surfaces;
+    expect(panel!.component).toBe("PlanBuilder");
+    return panel!.messages.find((m) => m.updateDataModel)!.updateDataModel!.value;
+  };
+  const line = (category: string, limit: number) => ({ category, limit, tier: "FLEXIBLE" as const, rationale: null, maxPerWeek: null });
+
+  it("saves and starts what the panel shows, and then refuses that panel as out of date", async () => {
+    const who = await newUser();
+    signedIn = who.userId;
+    const panel = await planPanel();
+    expect(panel.kind).toBe("new");
+    const figures = { expectedIncome: 1000, savingsTarget: 100, lines: [line("Groceries", 300)] };
+
+    await expect(who.api.budgetPlans.applyPanel({ basis: panel.basis, ...figures, lines: [line("Groceries", 950)], start: true })).rejects.toThrow(/more than your income/);
+    expect((await who.api.budgetPlans.current()).draft).toBeNull();
+
+    await who.api.budgetPlans.applyPanel({ basis: panel.basis, ...figures, start: true });
+    const now = await who.api.budgetPlans.current();
+    expect(now.active!.lines.map((l) => [l.category, l.limit])).toEqual([["Groceries", 300]]);
+    await expect(who.api.budgetPlans.applyPanel({ basis: panel.basis, ...figures, start: true })).rejects.toThrow(/changed since/);
+  });
+
+  it("never replaces a draft the panel didn't show", async () => {
+    const who = await newUser();
+    signedIn = who.userId;
+    const before = await planPanel();
+    await who.api.budgetPlans.startBlank({ expectedIncome: 500 });
+    await expect(
+      who.api.budgetPlans.applyPanel({ basis: before.basis, expectedIncome: 1, savingsTarget: 0, lines: [], start: false })
+    ).rejects.toThrow(/changed since/);
+    await expect(who.api.budgetPlans.generate({ instructions: "x", keepDraft: true })).rejects.toThrow(/already have a draft/);
+    expect((await who.api.budgetPlans.current()).draft!.expectedIncome).toBe(500);
+
+    const after = await planPanel();
+    expect(after.kind).toBe("draft");
+    await who.api.budgetPlans.applyPanel({ basis: after.basis, expectedIncome: 700, savingsTarget: 0, lines: [line("Fuel & Gas", 50)], start: false });
+    expect((await who.api.budgetPlans.current()).draft!.lines).toHaveLength(1);
+  });
+
+  it("another user can't save over a plan with its fingerprint", async () => {
+    const owner = await newUser();
+    const stranger = await newUser();
+    signedIn = owner.userId;
+    await owner.api.budgetPlans.startBlank({ expectedIncome: 800 });
+    const panel = await planPanel();
+    await expect(
+      stranger.api.budgetPlans.applyPanel({ basis: panel.basis, expectedIncome: 1, savingsTarget: 0, lines: [], start: false })
+    ).rejects.toThrow(/changed since/);
+    expect((await owner.api.budgetPlans.current()).draft!.expectedIncome).toBe(800);
+  });
+});

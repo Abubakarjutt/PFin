@@ -77,6 +77,7 @@ import { formatCurrency } from "@/lib/utils";
 import { makeSurface, type ChatSurfaceRecord, type EditableField } from "@/lib/a2ui/catalog";
 import { ChatSurface } from "./a2ui/chat-surface";
 import { PanelBusy } from "./a2ui/catalog";
+import { PlanPanel } from "./a2ui/plan-panel";
 
 const fmtDate = (s: unknown) =>
   s
@@ -1177,9 +1178,11 @@ function MessageBubble({
   message,
   fmt,
   onDecide,
+  onShowView,
   busy,
 }: {
   message: Message;
+  onShowView: (view: string, label: string) => void;
   fmt: (v: unknown) => string;
   onDecide: Decide;
   busy: boolean;
@@ -1216,9 +1219,15 @@ function MessageBubble({
         {toolResults.map((r, i) => (
           <ToolResultCard key={i} result={r} fmt={fmt} />
         ))}
-        {surfaces.map((record) => (
-          <ChatSurface key={record.surfaceId} record={record} />
-        ))}
+        <PanelBusy.Provider value={busy}>
+          {surfaces.map((record) =>
+            record.component === "PlanBuilder" ? (
+              <PlanPanel key={record.surfaceId} record={record} onShowPlan={() => onShowView("plan", "Plan my month")} />
+            ) : (
+              <ChatSurface key={record.surfaceId} record={record} />
+            )
+          )}
+        </PanelBusy.Provider>
         {(message.pendingActions ?? []).map((a) => (
           a.status === "PENDING" && a.editable?.length ? (
             <EditableApproval key={a.id} action={a} onDecide={onDecide} disabled={busy} drafts={drafts} />
@@ -1692,6 +1701,7 @@ export function ChatPanel() {
                   {[
                     { view: "budget", label: "How am I doing?" },
                     { view: "spending", label: "Where did my money go?" },
+                    { view: "plan", label: "Plan my month" },
                   ].map((chip) => (
                     <button
                       key={chip.view}
@@ -1729,6 +1739,7 @@ export function ChatPanel() {
                 message={msg}
                 fmt={fmt}
                 onDecide={decideAction}
+                onShowView={showView}
                 busy={isStreaming}
               />
             ))}

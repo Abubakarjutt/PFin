@@ -312,6 +312,7 @@ const A2UI_ON = process.env.A2UI_ENABLED !== "false" && process.env.A2UI_ENABLED
 const VIEW_PROMPTS: Record<ChatView, { ask: string; reply: string }> = {
   budget: { ask: "How am I doing?", reply: "Here's where this month stands." },
   spending: { ask: "Where did my money go?", reply: "Here's your spending." },
+  plan: { ask: "Plan my month", reply: "Change anything here. Nothing is saved until you press a button." },
 };
 
 /** A panel is an extra: if it can't be built, the text reply still goes out. */

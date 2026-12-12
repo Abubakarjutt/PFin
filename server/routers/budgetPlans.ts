@@ -23,6 +23,7 @@ import {
 import { buildHistory } from "@/server/services/budget-history";
 import { dateOf, dayOf, loadCycles, localToday } from "@/server/services/pf-cycle.service";
 import { ownPfCategories } from "@/server/services/pf-categories.service";
+import { planForEditing } from "@/server/services/plan-editing";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 type PlanWithLines = BudgetPlan & { lines: BudgetPlanLine[] };
@@ -36,6 +37,24 @@ const lineInput = z.object({
   rationale: z.string().max(300).nullish(),
   maxPerWeek: z.number().int().min(0).max(50).nullish(),
 });
+
+function assertNoDuplicates(lines: { category: string }[]) {
+  const seen = new Set<string>();
+  for (const l of lines) {
+    const k = l.category.toLowerCase();
+    if (seen.has(k)) throw new TRPCError({ code: "BAD_REQUEST", message: `"${l.category}" appears twice` });
+    seen.add(k);
+  }
+}
+
+/** What a plan needs before it can go live. */
+function assertStartable(lines: { limit: number }[], savings: number, income: number) {
+  if (!lines.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Add at least one category before starting the plan" });
+  const total = lines.reduce((s, l) => s + l.limit, 0);
+  if (total + savings > income + 0.005) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "The limits plus your savings target are more than your income. Lower a line or raise the income." });
+  }
+}
 
 const dto = (p: PlanWithLines) => ({
   id: p.id,
@@ -194,9 +213,16 @@ export const budgetPlansRouter = createTRPCRouter({
         /** Start from the live plan and change it, instead of from scratch. */
         adjust: z.boolean().default(false),
         expectedDays: z.number().int().min(7).max(62).default(30),
+        /** Refuse instead of replacing a draft the user hasn't seen. */
+        keepDraft: z.boolean().default(false),
       })
     )
     .mutation(async ({ ctx, input }) => {
+      const hasDraft = async (db: Db) =>
+        input.keepDraft && (await db.budgetPlan.count({ where: { organisationId: ctx.organisationId, status: "DRAFT" } })) > 0;
+      const draftExists = () =>
+        new TRPCError({ code: "CONFLICT", message: "You already have a draft plan. Finish or discard it on the Budgets page." });
+      if (await hasDraft(ctx.db)) throw draftExists();
       const today = localToday();
       const org = await ctx.db.organisation.findUniqueOrThrow({
         where: { id: ctx.organisationId },
@@ -221,6 +247,8 @@ export const budgetPlansRouter = createTRPCRouter({
 
       const openStart = await openPeriodStart(ctx.db, ctx.organisationId);
       const draft = await ctx.db.$transaction(async (tx) => {
+        // The model took a while: a draft may have appeared in the meantime.
+        if (await hasDraft(tx)) throw draftExists();
         await tx.budgetPlan.deleteMany({ where: { organisationId: ctx.organisationId, status: "DRAFT" } });
         return tx.budgetPlan.create({
           data: {
@@ -280,12 +308,7 @@ export const budgetPlansRouter = createTRPCRouter({
         select: { id: true },
       });
       if (!draft) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
-      const seen = new Set<string>();
-      for (const l of input.lines) {
-        const k = l.category.toLowerCase();
-        if (seen.has(k)) throw new TRPCError({ code: "BAD_REQUEST", message: `"${l.category}" appears twice` });
-        seen.add(k);
-      }
+      assertNoDuplicates(input.lines);
       const saved = await ctx.db.$transaction(async (tx) => {
         await tx.budgetPlanLine.deleteMany({ where: { planId: draft.id } });
         return tx.budgetPlan.update({
@@ -308,17 +331,66 @@ export const budgetPlansRouter = createTRPCRouter({
       include: { lines: true },
     });
     if (!draft) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
-    if (!draft.lines.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Add at least one category before starting the plan" });
-    const total = draft.lines.reduce((s, l) => s + Number(l.limitAmount), 0);
-    if (total + Number(draft.savingsTarget) > Number(draft.expectedIncome) + 0.005) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "The limits plus your savings target are more than your income. Lower a line or raise the income." });
-    }
+    assertStartable(
+      draft.lines.map((l) => ({ limit: Number(l.limitAmount) })),
+      Number(draft.savingsTarget),
+      Number(draft.expectedIncome)
+    );
     await ctx.db.$transaction([
       ctx.db.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } }),
       ctx.db.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } }),
     ]);
     return { success: true };
   }),
+
+  /** Save (and optionally start) the plan edited in a chat panel, in one step. */
+  applyPanel: orgProcedure
+    .input(
+      z.object({
+        /** Fingerprint of the plan the panel was drawn from. */
+        basis: z.string(),
+        expectedIncome: money,
+        savingsTarget: money,
+        lines: z.array(lineInput).max(40),
+        start: z.boolean(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      assertNoDuplicates(input.lines);
+      if (input.start) assertStartable(input.lines, input.savingsTarget, input.expectedIncome);
+      const openStart = await openPeriodStart(ctx.db, ctx.organisationId);
+      await ctx.db.$transaction(
+        async (tx) => {
+          const { kind, plan, basis } = await planForEditing(tx, ctx.organisationId);
+          if (basis !== input.basis) {
+            throw new TRPCError({ code: "CONFLICT", message: "Your plan has changed since this was shown. Ask for the plan again to edit the current one." });
+          }
+          const figures = { expectedIncome: input.expectedIncome, savingsTarget: input.savingsTarget };
+          const draft =
+            kind === "draft"
+              ? await tx.budgetPlan.update({ where: { id: plan!.id }, data: figures })
+              : await tx.budgetPlan.create({
+                  data: {
+                    ...figures,
+                    organisationId: ctx.organisationId,
+                    periodStart: dateOf(openStart),
+                    expectedDays: plan?.expectedDays ?? 30,
+                    status: "DRAFT",
+                    source: "MANUAL",
+                  },
+                });
+          await tx.budgetPlanLine.deleteMany({ where: { planId: draft.id } });
+          await tx.budgetPlan.update({ where: { id: draft.id }, data: { lines: { create: linesCreate(input.lines) } } });
+          if (input.start) {
+            await tx.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
+            await tx.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } });
+          }
+        },
+        // Two panels saving at once must not both pass the fingerprint check.
+        { isolationLevel: "Serializable" }
+      );
+      return { started: input.start };
+    }),
 
   discardDraft: orgProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const r = await ctx.db.budgetPlan.deleteMany({ where: { id: input.id, organisationId: ctx.organisationId, status: "DRAFT" } });
