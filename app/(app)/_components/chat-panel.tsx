@@ -1701,6 +1701,7 @@ export function ChatPanel() {
               <Button
                 type="submit"
                 size="icon"
+                aria-label="Send message"
                 disabled={!input.trim() || isStreaming}
                 className="shrink-0"
               >
