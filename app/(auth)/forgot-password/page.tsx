@@ -40,19 +40,19 @@ export default function ForgotPasswordPage() {
 
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 transition-colors mb-8 group"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8 group"
         >
           <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
           Back to sign in
         </Link>
 
         {sent ? (
-          <div className="rounded-2xl border border-slate-200 bg-card p-8 shadow-sm text-center">
+          <div className="rounded-2xl border border-border bg-card p-8 shadow-sm text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-50">
-              <Mail className="h-5 w-5 text-green-700" />
+              <Mail className="h-5 w-5 text-primary" />
             </div>
-            <h1 className="text-xl font-semibold text-slate-900 mb-2">Check your email</h1>
-            <p className="text-sm text-slate-500 leading-relaxed">
+            <h1 className="text-xl font-semibold text-foreground mb-2">Check your email</h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
               If an account exists for <strong>{email}</strong>, we&apos;ve sent a password reset link. Check your inbox — it expires in 1 hour.
             </p>
             <Link
@@ -64,15 +64,15 @@ export default function ForgotPasswordPage() {
             </Link>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-card p-8 shadow-sm">
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Forgot password?</h1>
-            <p className="text-sm text-slate-500 mb-8 leading-relaxed">
+          <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">Forgot password?</h1>
+            <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
               Enter your email and we&apos;ll send you a reset link.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+                <Label htmlFor="email" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   Email address
                 </Label>
                 <Input
@@ -83,7 +83,7 @@ export default function ForgotPasswordPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   autoComplete="email"
-                  className="h-12 text-base border-slate-200 focus:border-green-700 focus:ring-green-700/20"
+                  className="h-12 text-base border-border focus-visible:border-primary focus-visible:ring-primary/20"
                 />
               </div>
               <Button

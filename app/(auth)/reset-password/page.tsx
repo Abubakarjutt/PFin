@@ -21,8 +21,8 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="text-center">
-        <p className="text-slate-500 text-sm mb-4">Invalid or missing reset link.</p>
-        <Link href="/forgot-password" className="text-green-700 font-medium text-sm hover:underline">
+        <p className="text-muted-foreground text-sm mb-4">Invalid or missing reset link.</p>
+        <Link href="/forgot-password" className="text-primary font-medium text-sm hover:underline">
           Request a new one
         </Link>
       </div>
@@ -57,7 +57,7 @@ function ResetPasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="password" className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+        <Label htmlFor="password" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           New password
         </Label>
         <Input
@@ -68,11 +68,11 @@ function ResetPasswordForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
-          className="h-12 text-base border-slate-200 focus:border-green-700 focus:ring-green-700/20"
+          className="h-12 text-base border-border focus-visible:border-primary focus-visible:ring-primary/20"
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="confirm" className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+        <Label htmlFor="confirm" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           Confirm password
         </Label>
         <Input
@@ -83,7 +83,7 @@ function ResetPasswordForm() {
           onChange={(e) => setConfirm(e.target.value)}
           required
           minLength={8}
-          className="h-12 text-base border-slate-200 focus:border-green-700 focus:ring-green-700/20"
+          className="h-12 text-base border-border focus-visible:border-primary focus-visible:ring-primary/20"
         />
       </div>
       <Button
@@ -106,17 +106,17 @@ export default function ResetPasswordPage() {
 
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 transition-colors mb-8 group"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8 group"
         >
           <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
           Back to sign in
         </Link>
 
-        <div className="rounded-2xl border border-slate-200 bg-card p-8 shadow-sm">
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Set new password</h1>
-          <p className="text-sm text-slate-500 mb-8">Choose a strong password for your account.</p>
+        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">Set new password</h1>
+          <p className="text-sm text-muted-foreground mb-8">Choose a strong password for your account.</p>
 
-          <Suspense fallback={<div className="text-sm text-slate-400">Loading…</div>}>
+          <Suspense fallback={<div className="text-sm text-muted-foreground">Loading…</div>}>
             <ResetPasswordForm />
           </Suspense>
         </div>

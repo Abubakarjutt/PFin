@@ -175,14 +175,14 @@ export default function RegisterPage() {
       {/* ── Right panel ── */}
       <div className="flex flex-1 flex-col bg-card">
 
-        <div className="flex items-center justify-between px-4 py-5 md:px-8 border-b border-slate-100">
+        <div className="flex items-center justify-between px-4 py-5 md:px-8 border-b border-border">
           <div className="lg:hidden flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "rgba(26,102,68,0.1)", boxShadow: "inset 0 0 0 1px rgba(26,102,68,0.2)" }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path d="M2 2h12v3H2zM2 7h8v2H2zM2 11h5v2H2z" stroke="#1A6644" strokeWidth="1.25" strokeLinejoin="round" fill="none"/>
               </svg>
             </div>
-            <span className="font-semibold text-slate-800 text-sm">Trivio</span>
+            <span className="font-semibold text-foreground text-sm">Trivio</span>
           </div>
           <div className="hidden lg:block" />
         </div>
@@ -198,15 +198,15 @@ export default function RegisterPage() {
                     <MailCheck className="h-8 w-8" style={{ color: "hsl(var(--primary))" }} />
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-slate-900 mb-3">Check your inbox</h2>
-                <p className="text-slate-500 text-base leading-relaxed max-w-xs mx-auto mb-8">
-                  We sent a verification link to <strong className="text-slate-700">{form.email}</strong>.
+                <h2 className="text-2xl font-bold text-foreground mb-3">Check your inbox</h2>
+                <p className="text-muted-foreground text-base leading-relaxed max-w-xs mx-auto mb-8">
+                  We sent a verification link to <strong className="text-foreground">{form.email}</strong>.
                   Click it to activate your account.
                 </p>
-                <p className="text-xs text-slate-400 mb-6">
+                <p className="text-xs text-muted-foreground mb-6">
                   Didn&apos;t receive it? Check your spam folder, or{" "}
                   <button
-                    className="underline underline-offset-2 hover:text-slate-600"
+                    className="underline underline-offset-2 hover:text-muted-foreground"
                     onClick={() => setSubmitted(false)}
                   >
                     try again
@@ -215,7 +215,7 @@ export default function RegisterPage() {
                 </p>
                 <Link
                   href="/login"
-                  className="inline-flex items-center justify-center h-11 px-6 rounded-xl border-2 border-slate-200 text-slate-700 text-sm font-semibold hover:border-green-600 hover:text-green-700 transition-[color,background-color,border-color,box-shadow,transform,opacity,width]"
+                  className="inline-flex items-center justify-center h-11 px-6 rounded-xl border-2 border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-[color,background-color,border-color,box-shadow,transform,opacity,width]"
                 >
                   Go to sign in
                 </Link>
@@ -224,39 +224,39 @@ export default function RegisterPage() {
               /* ── Registration form ── */
               <>
                 <div className="mb-10">
-                  <h2 className="text-4xl font-bold text-slate-900 leading-tight">Create your account</h2>
-                  <p className="mt-2 text-slate-500 text-base">Free to start — no credit card required.</p>
+                  <h2 className="text-4xl font-bold text-foreground leading-tight">Create your account</h2>
+                  <p className="mt-2 text-muted-foreground text-base">Free to start — no credit card required.</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="name" className="text-xs font-semibold uppercase tracking-widest text-slate-400">Full name</Label>
-                      <Input id="name" placeholder="Jane Smith" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required autoComplete="name" className="h-12 text-base border-slate-200" />
+                      <Label htmlFor="name" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Full name</Label>
+                      <Input id="name" placeholder="Jane Smith" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required autoComplete="name" className="h-12 text-base border-border" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="email" className="text-xs font-semibold uppercase tracking-widest text-slate-400">Email address</Label>
-                      <Input id="email" type="email" placeholder="you@example.com" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required autoComplete="email" className="h-12 text-base border-slate-200" />
+                      <Label htmlFor="email" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Email address</Label>
+                      <Input id="email" type="email" placeholder="you@example.com" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required autoComplete="email" className="h-12 text-base border-border" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="password" className="text-xs font-semibold uppercase tracking-widest text-slate-400">Password</Label>
-                      <Input id="password" type="password" placeholder="At least 8 characters" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required minLength={8} autoComplete="new-password" className="h-12 text-base border-slate-200" />
+                      <Label htmlFor="password" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Password</Label>
+                      <Input id="password" type="password" placeholder="At least 8 characters" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required minLength={8} autoComplete="new-password" className="h-12 text-base border-border" />
                       <PasswordStrength password={form.password} />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="confirmPassword" className="text-xs font-semibold uppercase tracking-widest text-slate-400">Confirm password</Label>
-                      <Input id="confirmPassword" type="password" placeholder="••••••••" value={form.confirmPassword} onChange={(e) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))} required autoComplete="new-password" className="h-12 text-base border-slate-200" />
+                      <Label htmlFor="confirmPassword" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Confirm password</Label>
+                      <Input id="confirmPassword" type="password" placeholder="••••••••" value={form.confirmPassword} onChange={(e) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))} required autoComplete="new-password" className="h-12 text-base border-border" />
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3 pt-1">
-                    <input id="gdprConsent" type="checkbox" checked={gdprConsent} onChange={(e) => setGdprConsent(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-green-700 cursor-pointer shrink-0" />
-                    <label htmlFor="gdprConsent" className="text-xs text-slate-500 leading-relaxed cursor-pointer">
+                    <input id="gdprConsent" type="checkbox" checked={gdprConsent} onChange={(e) => setGdprConsent(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-border accent-primary cursor-pointer shrink-0" />
+                    <label htmlFor="gdprConsent" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
                       I have read and agree to the{" "}
-                      <Link href="/privacy" className="underline underline-offset-2 hover:text-slate-700 font-medium">Privacy Policy</Link>
+                      <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground font-medium">Privacy Policy</Link>
                       {" "}and consent to the processing of my personal data to provide this service.
                     </label>
                   </div>
@@ -270,10 +270,10 @@ export default function RegisterPage() {
                 </form>
 
                 <div className="relative my-8">
-                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100" /></div>
-                  <div className="relative flex justify-center"><span className="bg-card px-4 text-xs text-slate-400">Already have an account?</span></div>
+                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
+                  <div className="relative flex justify-center"><span className="bg-card px-4 text-xs text-muted-foreground">Already have an account?</span></div>
                 </div>
-                <Link href="/login" className="flex items-center justify-center w-full h-12 rounded-xl border-2 border-slate-200 text-slate-700 text-sm font-semibold hover:border-green-600 hover:text-green-700 transition-[color,background-color,border-color,box-shadow,transform,opacity,width]">
+                <Link href="/login" className="flex items-center justify-center w-full h-12 rounded-xl border-2 border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-[color,background-color,border-color,box-shadow,transform,opacity,width]">
                   Sign in instead
                 </Link>
                 <RestoreFromDriveLink />

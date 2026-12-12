@@ -413,7 +413,7 @@ export default function PfTransactionsPage() {
                             deleteTransaction.mutate({ id: txn.id });
                           }
                         }}
-                        className="text-gray-300 transition-colors hover:text-red-500"
+                        className="text-muted-foreground transition-colors hover:text-red-500"
                         title="Delete transaction"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
