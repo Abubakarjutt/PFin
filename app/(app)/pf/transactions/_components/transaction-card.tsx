@@ -62,7 +62,7 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
         </div>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <span className={`text-sm font-semibold tabular-nums ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}>
+        <span className={`num text-sm font-semibold ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}>
           {txn.type === "DEBIT" ? "−" : "+"}{fmt(txn.amount)}
         </span>
         <button

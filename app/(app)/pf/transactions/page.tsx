@@ -246,7 +246,7 @@ export default function PfTransactionsPage() {
               <Icon className={`h-3.5 w-3.5 ${color}`} />
               {label}
             </p>
-            <p className="mt-1 font-serif text-lg font-medium tabular-nums">{value}</p>
+            <p className="num mt-1 text-lg font-medium">{value}</p>
           </div>
         ))}
       </div>
@@ -399,7 +399,7 @@ export default function PfTransactionsPage() {
                       )}
                     </td>
                     <td
-                      className={`px-4 py-3 text-right font-medium tabular-nums ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}
+                      className={`px-4 py-3 num text-right font-medium ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}
                     >
                       {txn.type === "DEBIT" ? "−" : "+"}
                       {fmt(Number(txn.amount))}

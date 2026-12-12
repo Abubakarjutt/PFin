@@ -281,6 +281,9 @@ White card with a 3px top bar in the metric's colour, a 36px tinted icon chip, a
 ### Navigation
 Obsidian sidebar, 232px, with a soft radial glow in one corner. Links are 16px stroke-1.75 icons plus labels in Obsidian Text; hover and active lift to Obsidian Raised with brighter text. Section labels are small uppercase. Settings and sign-out sit in a ruled footer. On narrow widths a mobile header replaces it.
 
+### Pay rule
+The signature element. The Overview's lead card is a deep-forest panel (Auth Hero, #0A2116, solid) with cream text: the safe daily amount, then the pay month as a ruler with one notch per day, longer at each week, today in Watch Amber, and a Sage spending track of the same width beneath (red only past the plan). It appears once in the app; every other card stays white.
+
 ### Status bars
 A 8px pill track in warm tint with a fill in green, amber or red by state, and a thin dark tick marking where even-paced spending would be today.
 

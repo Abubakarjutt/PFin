@@ -89,7 +89,7 @@ export default function GoalsPage() {
               style={{ boxShadow: "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)" }}
             >
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
-              <p className="font-serif text-2xl font-medium tabular-nums mt-2 text-foreground">{c.value}</p>
+              <p className="font-serif text-2xl font-medium num mt-2 text-foreground">{c.value}</p>
             </div>
           ))}
         </div>

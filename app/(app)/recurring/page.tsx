@@ -99,7 +99,7 @@ export default function RecurringPage() {
           ].map((c) => (
             <div key={c.label} className="rounded-xl border bg-card p-4">
               <p className="text-xs text-muted-foreground">{c.label}</p>
-              <p className={`text-2xl font-semibold tabular-nums mt-1 ${c.color}`}>{c.value}</p>
+              <p className={`text-2xl font-semibold num mt-1 ${c.color}`}>{c.value}</p>
               <p className="text-xs text-muted-foreground mt-0.5">normalised monthly equivalent</p>
             </div>
           ))}
@@ -242,7 +242,7 @@ function RecurringList({ items, onPaid, onToggle, onDelete, fmt }: {
                 : `Due in ${item.daysUntilDue}d`}
             </p>
           </div>
-          <p className={`text-sm font-semibold tabular-nums shrink-0 ${item.type === "INCOME" ? "text-emerald-600" : ""}`}>
+          <p className={`text-sm font-semibold num shrink-0 ${item.type === "INCOME" ? "text-emerald-600" : ""}`}>
             {fmt(item.amount)}
           </p>
           <div className="flex gap-1 shrink-0">

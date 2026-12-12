@@ -185,15 +185,6 @@ function LoginPageInner() {
 
             {/* Eyebrow + heading */}
             <div className="mb-9">
-              <div className="flex items-center gap-2.5 mb-4">
-                <div className="h-px w-5" style={{ background: "#C9A86A" }} />
-                <span
-                  className="text-xs font-medium"
-                  style={{ color: "#C9A86A", letterSpacing: "0.14em", textTransform: "uppercase" }}
-                >
-                  Secure access
-                </span>
-              </div>
               <h2
                 style={{
                   fontFamily: "var(--font-serif)",
@@ -289,7 +280,7 @@ function LoginPageInner() {
             </form>
 
             <div className="mt-8 pt-8" style={{ borderTop: "1px solid #E4E1D8" }}>
-              <p className="text-xs text-center mb-4" style={{ color: "#C4C4C4" }}>
+              <p className="text-muted-foreground mb-4 text-center text-xs">
                 New to Trivio?
               </p>
               <Link

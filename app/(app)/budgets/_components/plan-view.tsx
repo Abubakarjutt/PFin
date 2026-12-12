@@ -19,12 +19,12 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
+    <div className="px-5 py-4">
       <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
         {label}
       </p>
       <p
-        className="mt-1.5 font-serif text-2xl"
+        className="num mt-1.5 text-2xl font-medium"
         style={tone ? { color: textTone(tone) } : undefined}
       >
         {value}
@@ -113,7 +113,10 @@ export function PlanView({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        className="bg-card grid grid-cols-1 divide-y rounded-2xl sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x"
+        style={{ boxShadow: CARD_SHADOW }}
+      >
         <Stat label="Spent" value={fmt(t.spent)} sub={`of ${fmt(t.planned)} planned`} />
         <Stat
           label="Safe to spend a day"
@@ -143,7 +146,9 @@ export function PlanView({
             The dark tick shows where an even pace would be today.
           </p>
         </div>
-        {plan.summary && <p className="text-muted-foreground mb-4 text-sm">{plan.summary}</p>}
+        {plan.summary && (
+          <p className="text-muted-foreground mb-4 max-w-[68ch] text-sm">{plan.summary}</p>
+        )}
         <div className="divide-y">
           {tracking.lines.map((l) => {
             const color = statusColor(l.status);
@@ -167,7 +172,7 @@ export function PlanView({
                       </span>
                     )}
                   </div>
-                  <p className="text-sm tabular-nums">
+                  <p className="num text-sm">
                     <span style={{ color: textTone(color) }}>{fmt(l.spent)}</span>
                     <span className="text-muted-foreground"> / {fmt(l.limit)}</span>
                   </p>
@@ -203,7 +208,7 @@ export function PlanView({
                 <span>
                   {u.category} <span className="text-muted-foreground text-xs">· {u.count}×</span>
                 </span>
-                <span className="tabular-nums">{fmt(u.spent)}</span>
+                <span className="num">{fmt(u.spent)}</span>
               </div>
             ))}
           </div>

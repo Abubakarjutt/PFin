@@ -121,7 +121,7 @@ function Glance({
   color: string;
 }) {
   return (
-    <div className="min-w-0 p-4 sm:p-5">
+    <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:block sm:p-5">
       <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-[0.1em] uppercase">
         <span
           className="inline-block h-2 w-2 shrink-0 rounded-full"
@@ -129,7 +129,7 @@ function Glance({
         />
         {label}
       </p>
-      <p className="num mt-2 truncate font-serif text-lg font-medium sm:text-2xl" title={value}>
+      <p className="num truncate text-lg font-medium sm:mt-2 sm:text-2xl" title={value}>
         {value}
       </p>
       {sub && <p className="text-muted-foreground mt-1 hidden text-xs sm:block">{sub}</p>}
@@ -230,7 +230,7 @@ export default function PfDashboardPage() {
 
         {/* Month at a glance */}
         <div
-          className="bg-card grid grid-cols-3 divide-x rounded-2xl"
+          className="bg-card grid grid-cols-1 divide-y rounded-2xl sm:grid-cols-3 sm:divide-x sm:divide-y-0"
           style={{ boxShadow: CARD_SHADOW }}
         >
           {isLoading || !data ? (
