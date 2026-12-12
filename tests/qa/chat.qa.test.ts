@@ -615,3 +615,40 @@ describe("planning the month from a chat panel", () => {
     expect((await owner.api.budgetPlans.current()).draft!.expectedIncome).toBe(800);
   });
 });
+
+describe("fixing things from a list panel", () => {
+  const panelData = async (view: string) => {
+    const r = await send({ view });
+    const [panel] = (r.done as unknown as { surfaces: { component: string; messages: { updateDataModel?: { value: unknown } }[] }[] }).surfaces;
+    return { component: panel!.component, data: panel!.messages.find((m) => m.updateDataModel)!.updateDataModel!.value as { rows?: { id: string; dueDate: string }[] } };
+  };
+
+  it("lists what needs a category, saves once, and won't overwrite a later choice", async () => {
+    const who = await newUser();
+    signedIn = who.userId;
+    expect((await panelData("uncategorised")).component).toBe("Notice");
+    const made = await who.api.statementTransactions.create({ date: localToday(), description: "?", merchantName: "Mystery Shop", amount: 9, type: "DEBIT", category: "Other" });
+    await db.statementTransaction.update({ where: { id: made.id }, data: { needsCategory: true } });
+
+    const panel = await panelData("uncategorised");
+    expect(panel.component).toBe("FixCategories");
+    const id = panel.data.rows![0]!.id;
+    await who.api.statementTransactions.updateCategory({ id, category: "Groceries", onlyIfFlagged: true });
+    await expect(who.api.statementTransactions.updateCategory({ id, category: "Parking", onlyIfFlagged: true })).rejects.toThrow(/already has a category/);
+    expect((await db.statementTransaction.findUniqueOrThrow({ where: { id } })).category).toBe("Groceries");
+  });
+
+  it("marks a bill paid once, even when the same panel is pressed again", async () => {
+    const who = await newUser();
+    signedIn = who.userId;
+    await who.api.recurringItems.create({ name: "Rent", amount: 800, type: "EXPENSE", frequency: "MONTHLY", nextDueDate: new Date(localToday()), category: "Rent & Mortgage" });
+    const panel = await panelData("bills");
+    expect(panel.component).toBe("BillsDue");
+    const { id, dueDate } = panel.data.rows![0]!;
+    const press = () => who.api.recurringItems.markPaid({ id, expectedDueDate: dueDate, recordTransaction: true });
+    const results = await Promise.allSettled([press(), press()]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await expect(press()).rejects.toThrow(/already been marked paid/);
+    expect((await who.api.statementTransactions.list({ month: month(), limit: 50 })).items.filter((t) => t.merchantName === "Rent")).toHaveLength(1);
+  });
+});

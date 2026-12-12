@@ -282,13 +282,16 @@ White card with a 3px top bar in the metric's colour, a 36px tinted icon chip, a
 Obsidian sidebar, 232px, with a soft radial glow in one corner. Links are 16px stroke-1.75 icons plus labels in Obsidian Text; hover and active lift to Obsidian Raised with brighter text. Section labels are small uppercase. Settings and sign-out sit in a ruled footer. On narrow widths a mobile header replaces it.
 
 ### Pay rule
-The signature element. The Overview's lead card is a deep-forest panel (Auth Hero, #0A2116, solid) with cream text: the safe daily amount, then the pay month as a ruler with one notch per day, longer at each week, today in Watch Amber, and a Sage spending track of the same width beneath (red only past the plan). It appears once in the app; every other card stays white.
+The signature element. The Overview's lead card is a deep-forest panel (Auth Hero, #0A2116, solid) with cream text: the safe daily amount, then the pay month as a ruler with one notch per day, longer at each week, today in Watch Amber, and a Sage spending track of the same width beneath (red only past the plan). It appears on the Overview and, at chat-panel size, in the chat's budget panel; every other card stays white. In a saved chat panel it shows the day the figures were read, not today.
 
 ### Status bars
 A 8px pill track in warm tint with a fill in green, amber or red by state, and a thin dark tick marking where even-paced spending would be today.
 
 ### Chat panel
-A side panel for the AI assistant. Proposed changes appear as Approve / Reject cards before anything is applied.
+A side panel for the AI assistant, 400px wide with a button to widen it to 640px. Proposed changes appear as Approve / Reject cards before anything is applied; expense and budget cards let the figures be corrected first.
+
+### Chat panels (A2UI)
+Interactive views under a reply, drawn from the app's own catalog (`lib/a2ui/catalog.ts`): budget overview, spending breakdown, plan builder, category fixes, bills due, and the correction form. White cards on the cream thread with 12px text, the same status colours and `.num` amounts as the pages. The app builds them from the user's figures; the model only chooses which to show. Nothing is written without a button press, each panel links to its full page, and it carries the time its figures were read.
 
 ## Do's and Don'ts
 

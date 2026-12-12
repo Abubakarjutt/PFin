@@ -78,6 +78,7 @@ import { makeSurface, type ChatSurfaceRecord, type EditableField } from "@/lib/a
 import { ChatSurface } from "./a2ui/chat-surface";
 import { PanelBusy } from "./a2ui/catalog";
 import { PlanPanel } from "./a2ui/plan-panel";
+import { ListPanel } from "./a2ui/list-panel";
 
 const fmtDate = (s: unknown) =>
   s
@@ -1031,7 +1032,7 @@ const CARD_TOOLS = new Set([
   "get_ap_aging",
 ]);
 
-const PANEL_TOOLS = new Set(["show_view", "list_budgets", "get_spending_report"]);
+const PANEL_TOOLS = new Set(["show_view", "list_budgets", "get_spending_report", "list_recurring"]);
 
 /** A pending card whose figures can be corrected, drawn as an A2UI panel. */
 function EditableApproval({
@@ -1223,6 +1224,8 @@ function MessageBubble({
           {surfaces.map((record) =>
             record.component === "PlanBuilder" ? (
               <PlanPanel key={record.surfaceId} record={record} onShowPlan={() => onShowView("plan", "Plan my month")} />
+            ) : record.component === "FixCategories" || record.component === "BillsDue" ? (
+              <ListPanel key={record.surfaceId} record={record} />
             ) : (
               <ChatSurface key={record.surfaceId} record={record} />
             )
@@ -1702,6 +1705,8 @@ export function ChatPanel() {
                     { view: "budget", label: "How am I doing?" },
                     { view: "spending", label: "Where did my money go?" },
                     { view: "plan", label: "Plan my month" },
+                    { view: "uncategorised", label: "Fix uncategorised" },
+                    { view: "bills", label: "Bills due" },
                   ].map((chip) => (
                     <button
                       key={chip.view}
@@ -1717,7 +1722,7 @@ export function ChatPanel() {
                     "I spent 40 on lunch today",
                     "Set my groceries budget to 400",
                     "Show my goals",
-                    "What are my recurring expenses?",
+                    "Add 50 to my savings goal",
                   ].map((suggestion) => (
                     <button
                       key={suggestion}

@@ -4,10 +4,10 @@ import type { PrismaClient } from "@prisma/client";
 import { makeSurface, type ChatSurfaceRecord } from "@/lib/a2ui/catalog";
 import { activeTracking } from "./budget-plan-chat";
 import { planForEditing } from "./plan-editing";
-import { localToday } from "./pf-cycle.service";
+import { addDays, localToday } from "./pf-cycle.service";
 import { executeToolCall, type ToolResult } from "./chat.service";
 
-export const CHAT_VIEWS = ["budget", "spending", "plan"] as const;
+export const CHAT_VIEWS = ["budget", "spending", "plan", "uncategorised", "bills"] as const;
 export type ChatView = (typeof CHAT_VIEWS)[number];
 
 export const isChatView = (v: unknown): v is ChatView => (CHAT_VIEWS as readonly unknown[]).includes(v);
@@ -80,6 +80,70 @@ async function planView(db: PrismaClient, organisationId: string): Promise<Built
   };
 }
 
+const SHOWN = 10;
+
+async function uncategorisedView(db: PrismaClient, organisationId: string): Promise<BuiltView> {
+  const where = { organisationId, needsCategory: true, isExcluded: false };
+  const [total, txns] = await Promise.all([
+    db.statementTransaction.count({ where }),
+    db.statementTransaction.findMany({ where, orderBy: [{ date: "desc" }, { id: "asc" }], take: SHOWN }),
+  ]);
+  if (!total) {
+    return {
+      surface: makeSurface("Notice", { title: "Everything has a category", body: "Nothing is waiting for you." }),
+      summary: "No transactions are waiting for a category.",
+    };
+  }
+  return {
+    surface: makeSurface("FixCategories", {
+      currency: await currencyOf(db, organisationId),
+      total,
+      rows: txns.map((t) => ({
+        id: t.id,
+        title: t.merchantName || t.description,
+        date: t.date.toISOString().slice(0, 10),
+        amount: Number(t.amount),
+        income: t.type === "CREDIT",
+        rememberLabel: t.ruleKind && t.ruleMatchKey ? (t.ruleLabel ?? t.merchantName) : null,
+      })),
+    }),
+    summary: `${total} transaction(s) need a category; the list is on screen.`,
+  };
+}
+
+async function billsView(db: PrismaClient, organisationId: string): Promise<BuiltView> {
+  const today = localToday();
+  const items = await db.recurringItem.findMany({
+    where: {
+      organisationId,
+      isActive: true,
+      type: "EXPENSE",
+      nextDueDate: { lte: new Date(`${addDays(today, 30)}T23:59:59.999Z`) },
+    },
+    orderBy: { nextDueDate: "asc" },
+    take: 20,
+  });
+  if (!items.length) {
+    return {
+      surface: makeSurface("Notice", {
+        title: "No bills due",
+        body: "Nothing recurring is due in the next 30 days.",
+        href: "/recurring",
+        linkLabel: "Open Recurring",
+      }),
+      summary: "No recurring payments are due in the next 30 days.",
+    };
+  }
+  const rows = items.map((i) => {
+    const dueDate = i.nextDueDate.toISOString().slice(0, 10);
+    return { id: i.id, name: i.name, amount: Number(i.amount), dueDate, overdue: dueDate < today };
+  });
+  return {
+    surface: makeSurface("BillsDue", { currency: await currencyOf(db, organisationId), rows }),
+    summary: `Due within 30 days: ${rows.slice(0, 5).map((r) => `${r.name} ${r.amount} on ${r.dueDate}`).join(", ")}.`,
+  };
+}
+
 interface Report {
   period: string;
   income: number;
@@ -122,6 +186,8 @@ export async function buildView(
 ): Promise<BuiltView | null> {
   if (view === "budget") return budgetView(db, organisationId);
   if (view === "plan") return planView(db, organisationId);
+  if (view === "uncategorised") return uncategorisedView(db, organisationId);
+  if (view === "bills") return billsView(db, organisationId);
   const report = await executeToolCall(db, organisationId, userId, { tool: "get_spending_report", args: {} });
   return spendingFromReport(db, organisationId, report);
 }

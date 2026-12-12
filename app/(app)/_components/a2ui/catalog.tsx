@@ -371,6 +371,136 @@ function PlanBuilder({ data }: { data: ComponentData<"PlanBuilder"> }) {
   );
 }
 
+/** How each row of a list panel is getting on, by row id. */
+export type RowState = { pending: boolean; done?: string; error?: string };
+export const RowsContext = createContext<Record<string, RowState>>({});
+
+const shortDay = (ymd: string) =>
+  new Date(`${ymd}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function RowOutcome({ state }: { state?: RowState }) {
+  if (!state?.done && !state?.error) return null;
+  return (
+    <p className="mt-1 font-medium" style={{ color: textTone(state.error ? COLORS.red : COLORS.green) }} role={state.error ? "alert" : "status"}>
+      {state.error ?? state.done}
+    </p>
+  );
+}
+
+const PICK = "Choose a category";
+
+function FixRow({ row, fmt }: { row: ComponentData<"FixCategories">["rows"][number]; fmt: (n: number) => string }) {
+  const dispatch = useDispatch();
+  const state = useContext(RowsContext)[row.id];
+  const busy = useContext(PanelBusy);
+  const [category, setCategory] = useState(PICK);
+  const [remember, setRemember] = useState(false);
+  return (
+    <li className="border-t pt-3 first:border-t-0 first:pt-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate font-medium">{row.title}</span>
+        <span className="num shrink-0">
+          {row.income ? "+" : ""}
+          {fmt(row.amount)}
+        </span>
+      </div>
+      <p className="text-muted-foreground">{shortDay(row.date)}</p>
+      {!state?.done && (
+        <>
+          <div role="group" aria-label={`Category for ${row.title}`} className="mt-1.5 flex gap-2">
+            <div className="min-w-0 flex-1">
+              <CategoryPicker value={category} onChange={setCategory} triggerClassName="h-8 w-full justify-between rounded-lg border px-2 text-xs" />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 text-xs"
+              disabled={busy || state?.pending || category === PICK}
+              onClick={() => dispatch("set_category", { id: row.id, category, remember })}
+            >
+              {state?.pending ? "Saving…" : "Save"}
+            </Button>
+          </div>
+          {row.rememberLabel && category !== PICK && (
+            <label className="mt-1.5 flex items-center gap-1.5">
+              <input type="checkbox" className="accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              Always use this for {row.rememberLabel}
+            </label>
+          )}
+        </>
+      )}
+      <RowOutcome state={state} />
+    </li>
+  );
+}
+
+function FixCategories({ data }: { data: ComponentData<"FixCategories"> }) {
+  const fmt = (n: number) => formatCurrency(n, data.currency);
+  return (
+    <div className="bg-card rounded-xl border p-4 text-xs">
+      <p className="text-sm font-medium">
+        <span className="num">{data.total}</span> {data.total === 1 ? "transaction needs" : "transactions need"} a category
+      </p>
+      {data.total > data.rows.length && <p className="text-muted-foreground">The newest {data.rows.length} are below.</p>}
+      <ul className="mt-3 space-y-3">
+        {data.rows.map((row) => (
+          <FixRow key={row.id} row={row} fmt={fmt} />
+        ))}
+      </ul>
+      <PanelLink href="/pf/transactions">Open Transactions</PanelLink>
+    </div>
+  );
+}
+
+function BillsDue({ data }: { data: ComponentData<"BillsDue"> }) {
+  const dispatch = useDispatch();
+  const states = useContext(RowsContext);
+  const busy = useContext(PanelBusy);
+  const [record, setRecord] = useState(false);
+  return (
+    <div className="bg-card rounded-xl border p-4 text-xs">
+      <p className="text-sm font-medium">Due in the next 30 days</p>
+      <label className="mt-2 flex items-center gap-1.5">
+        <input type="checkbox" className="accent-primary" checked={record} onChange={(e) => setRecord(e.target.checked)} />
+        When I mark one paid, also add it to Transactions
+      </label>
+      <ul className="mt-3 space-y-3">
+        {data.rows.map((row) => {
+          const state = states[row.id];
+          return (
+            <li key={row.id} className="border-t pt-3 first:border-t-0 first:pt-0">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{row.name}</p>
+                  <p style={row.overdue ? { color: textTone(COLORS.red) } : undefined} className={row.overdue ? "" : "text-muted-foreground"}>
+                    {row.overdue ? "Overdue since" : "Due"} {shortDay(row.dueDate)}
+                  </p>
+                </div>
+                <span className="num shrink-0">{formatCurrency(row.amount, data.currency)}</span>
+                {!state?.done && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    disabled={busy || state?.pending}
+                    aria-label={`Mark ${row.name} paid`}
+                    onClick={() => dispatch("mark_paid", { id: row.id, dueDate: row.dueDate, record })}
+                  >
+                    {state?.pending ? "Saving…" : "Mark paid"}
+                  </Button>
+                )}
+              </div>
+              <RowOutcome state={state} />
+            </li>
+          );
+        })}
+      </ul>
+      <PanelLink href="/recurring">Open Recurring</PanelLink>
+    </div>
+  );
+}
+
 function Notice({ data }: { data: ComponentData<"Notice"> }) {
   return (
     <div className="bg-card rounded-xl border p-4">
@@ -386,6 +516,8 @@ const views: { [N in ComponentName]: React.FC<{ data: ComponentData<N> }> } = {
   SpendingBreakdown,
   ProposalForm,
   PlanBuilder,
+  FixCategories,
+  BillsDue,
   Notice,
 };
 

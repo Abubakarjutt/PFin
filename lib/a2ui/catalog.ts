@@ -65,6 +65,28 @@ export const componentData = {
       })
     ),
   }),
+  /** Transactions waiting for a category. */
+  FixCategories: z.object({
+    currency: z.string(),
+    /** All that are waiting; the list shows the newest few. */
+    total: z.number().int(),
+    rows: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        date: z.string(),
+        amount,
+        income: z.boolean(),
+        /** Who "always use this category" would apply to, when that can be remembered. */
+        rememberLabel: z.string().nullable(),
+      })
+    ),
+  }),
+  /** Recurring payments due within 30 days. */
+  BillsDue: z.object({
+    currency: z.string(),
+    rows: z.array(z.object({ id: z.string(), name: z.string(), amount, dueDate: z.string(), overdue: z.boolean() })),
+  }),
   Notice: z.object({
     title: z.string(),
     body: z.string(),

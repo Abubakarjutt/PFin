@@ -127,6 +127,8 @@ export const statementTransactionsRouter = createTRPCRouter({
         mccLabel: z.string().optional(),
         /** "Always use this category" for this row's counterparty/merchant. */
         remember: z.boolean().optional(),
+        /** For lists that may be old: don't overwrite a category chosen since. */
+        onlyIfFlagged: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -135,6 +137,9 @@ export const statementTransactionsRouter = createTRPCRouter({
         where: { id: input.id, organisationId },
       });
       if (!txn) throw new TRPCError({ code: "NOT_FOUND" });
+      if (input.onlyIfFlagged && !txn.needsCategory) {
+        throw new TRPCError({ code: "CONFLICT", message: "This one already has a category." });
+      }
       return ctx.db.$transaction(async (tx) => {
         const updated = await tx.statementTransaction.update({
           where: { id: input.id },

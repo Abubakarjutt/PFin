@@ -54,7 +54,7 @@ Close a month: Transactions or Dashboard → "Close month" when you are paid; th
 
 const TOOL_LIST = `Available actions:
 Panels (read-only — draws an interactive view in this chat with the user's real figures):
-- show_view: {"view":"budget|spending|plan"} — "budget" for how the month is going, "spending" for where the money went, "plan" when the user wants to make or change their budget plan. Use it for those, then add one short sentence.
+- show_view: {"view":"budget|spending|plan|uncategorised|bills"} — "budget" for how the month is going, "spending" for where the money went, "plan" to make or change the budget plan, "uncategorised" to sort transactions with no category, "bills" for what is due soon. Use it for those, then add one short sentence.
 Personal Finance Transactions:
 - add_pf_transaction: {"merchantName","amount","type":"EXPENSE|INCOME","category?","date?","description?","goal?"} — record a personal expense or income (e.g. "I spent 50 on groceries")
 - search_transactions: {"query","limit?"} — find recorded transactions by merchant or description
@@ -269,7 +269,7 @@ export async function executeToolCall(
         const built = isChatView(view) ? await buildView(db, organisationId, userId, view) : null;
         return built
           ? { tool: "show_view", success: true, data: built }
-          : { tool: "show_view", success: false, error: 'view must be "budget", "spending" or "plan"' };
+          : { tool: "show_view", success: false, error: 'view must be "budget", "spending", "plan", "uncategorised" or "bills"' };
       }
       case "list_budgets":
         return await toolListBudgets(db, organisationId);

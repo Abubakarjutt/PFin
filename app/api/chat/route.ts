@@ -313,6 +313,8 @@ const VIEW_PROMPTS: Record<ChatView, { ask: string; reply: string }> = {
   budget: { ask: "How am I doing?", reply: "Here's where this month stands." },
   spending: { ask: "Where did my money go?", reply: "Here's your spending." },
   plan: { ask: "Plan my month", reply: "Change anything here. Nothing is saved until you press a button." },
+  uncategorised: { ask: "Fix uncategorised", reply: "Pick a category and save each one." },
+  bills: { ask: "Bills due", reply: "Here's what's coming up." },
 };
 
 /** A panel is an extra: if it can't be built, the text reply still goes out. */
@@ -436,6 +438,9 @@ async function runAgentLoop(params: {
         if (A2UI_ON && result.success) {
           if (call.tool === "list_budgets") addPanel(await safely(buildView(db, userOrgId, userId, "budget")));
           if (call.tool === "get_spending_report") addPanel(await safely(spendingFromReport(db, userOrgId, result)));
+          if (call.tool === "list_recurring" && call.args.type !== "INCOME") {
+            addPanel(await safely(buildView(db, userOrgId, userId, "bills")));
+          }
         }
         if (result.success) handled.add(callKey(call));
         toolCalls.push(call);

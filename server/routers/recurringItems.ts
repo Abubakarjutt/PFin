@@ -92,21 +92,32 @@ export const recurringItemsRouter = createTRPCRouter({
   // double-count it. Dated at the due date just settled and typed by the item's
   // direction (EXPENSE -> DEBIT = money out, INCOME -> CREDIT = money in).
   markPaid: orgProcedure
-    .input(z.object({ id: z.string(), recordTransaction: z.boolean().optional() }))
+    .input(
+      z.object({
+        id: z.string(),
+        recordTransaction: z.boolean().optional(),
+        /** The due date the caller saw (YYYY-MM-DD), so an old list can't pay the next one too. */
+        expectedDueDate: z.string().optional(),
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       const item = await ctx.db.recurringItem.findFirst({
         where: { id: input.id, organisationId: ctx.organisationId },
       });
       if (!item) throw new TRPCError({ code: "NOT_FOUND" });
 
+      const alreadyPaid = () => new TRPCError({ code: "CONFLICT", message: "This one has already been marked paid." });
+      if (input.expectedDueDate && item.nextDueDate.toISOString().slice(0, 10) !== input.expectedDueDate) {
+        throw alreadyPaid();
+      }
       const nextDue = nextDueDateAfter(item.nextDueDate, item.frequency);
-      const updated = await ctx.db.recurringItem.update({
-        where: { id: input.id },
-        data: {
-          lastPaidAt: new Date(),
-          nextDueDate: nextDue,
-        },
+      // Claimed on the date just read, so two clicks at once can't advance it twice.
+      const claim = await ctx.db.recurringItem.updateMany({
+        where: { id: input.id, organisationId: ctx.organisationId, nextDueDate: item.nextDueDate },
+        data: { lastPaidAt: new Date(), nextDueDate: nextDue },
       });
+      if (!claim.count) throw alreadyPaid();
+      const updated = await ctx.db.recurringItem.findUniqueOrThrow({ where: { id: input.id } });
 
       let recorded = false;
       let skippedDuplicate = false;
