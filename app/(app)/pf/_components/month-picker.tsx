@@ -89,7 +89,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
         <ChevronLeft className="h-4 w-4" />
       </button>
 
-      <span className="min-w-[130px] text-center text-sm font-semibold text-gray-800">
+      <span className="min-w-[130px] text-center text-sm font-semibold text-foreground">
         {isAllTime ? "All time" : fmtMonth(month)}
       </span>
 

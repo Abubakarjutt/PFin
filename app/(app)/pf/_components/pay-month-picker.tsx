@@ -149,7 +149,7 @@ export function PayMonthPicker({
           <ChevronLeft className="h-4 w-4" />
         </button>
         <span
-          className="min-w-[170px] text-center text-sm font-semibold text-gray-800"
+          className="min-w-[170px] text-center text-sm font-semibold text-foreground"
           data-testid="pay-month-label"
         >
           {selection === "all" ? "All time" : (period?.label ?? "…")}
