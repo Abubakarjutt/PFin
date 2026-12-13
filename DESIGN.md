@@ -205,7 +205,7 @@ Category charts cycle through Ledger Green, Watch Amber, Sage, Alert Red, then *
 
 ### Surface exceptions
 These values are intentional and live outside the app palette.
-- **Auth hero** (login and register): a deep forest panel of Auth Hero Deep (#081B12), Auth Hero (#0A2116), Auth Hero Mid (#0C2A1B), Auth Hero Lift (#0F2E1C) and Auth Hero Edge (#0E2D1D), with faint Sage (#86EFAC) and Rose (#FCA5A5) ring glows at 7% and a slate border (#E2E8F0) on the form side. It is the only dark-green surface; in-app pages never use it.
+- **Auth hero** (sign in, register, forgot and reset password, all through `AuthShell`): a deep forest panel of Auth Hero Deep (#081B12), Auth Hero (#0A2116), Auth Hero Mid (#0C2A1B), Auth Hero Lift (#0F2E1C) and Auth Hero Edge (#0E2D1D), with faint Sage (#86EFAC) and Rose (#FCA5A5) ring glows at 7% and a slate border (#E2E8F0) on the form side. It is the only dark-green surface; in-app pages never use it.
 - **Email templates** (`lib/resend.ts`): email clients cannot read CSS variables, so mail uses fixed greys: Email Ink (#374151), Email Muted (#6B7180), Email Faint (#9CA3AF), Email Rule (#D1D5DB) and Email Warn (#D97706).
 - **Sidebar and chart tints**: translucent blue, violet and green washes (`globals.css`, 15%, 8% and 6%) behind the shell; chart gridlines use #C4C4C4; deep text twins #2E7D52 (green), #8A6A1F (amber) and #C04545 (strong danger) are for small text on tinted fills.
 
@@ -286,6 +286,15 @@ The signature element. The Overview's lead card is a deep-forest panel (Auth Her
 
 ### Status bars
 A 8px pill track in warm tint with a fill in green, amber or red by state, and a thin dark tick marking where even-paced spending would be today.
+
+### Stat strip
+Page totals sit side by side on one ruled sheet (`stat-strip.tsx`): Transactions, Goals, Recurring and Tax Report. Cells stack on narrow windows.
+
+### Ledger lists
+Each tab's list shows the one thing that matters there. Transactions are grouped under a serif day heading with the day's net (only when every row is loaded). Recurring items open with a calendar stub. Goals say what to set aside each month. A watch past its limit fills its track and marks where the limit was. Ordinary money out is ink with a minus sign; only money in is green. Secondary and destructive actions live in a "…" menu, and deleting asks first.
+
+### Settings sheet
+Titled sections (Account, Money, Assistant, Your data) with the serif title beside its cards on wide windows, above them on narrow ones.
 
 ### Chat panel
 A side panel for the AI assistant, 400px wide with a button to widen it to 640px. Proposed changes appear as Approve / Reject cards before anything is applied; expense and budget cards let the figures be corrected first.

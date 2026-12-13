@@ -16,9 +16,6 @@ import { Input } from "@/components/ui/input";
 import {
   Loader2,
   CreditCard,
-  TrendingDown,
-  TrendingUp,
-  RefreshCw,
   Trash2,
   Plus,
 } from "lucide-react";
@@ -38,7 +35,8 @@ import {
   usePayMonths,
   type PayMonthSelection,
 } from "@/app/(app)/pf/_components/pay-month-picker";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDay } from "@/lib/utils";
+import { StatStrip } from "@/app/(app)/_components/stat-strip";
 
 type PendingBatch = {
   batchId: string;
@@ -161,6 +159,20 @@ export default function PfTransactionsPage() {
 
   const categories = usePfCategories();
 
+  // Rows arrive newest first; keep them under one heading per day.
+  const days: { key: string; rows: NonNullable<typeof data>["items"] }[] = [];
+  for (const txn of data?.items ?? []) {
+    const key = new Date(txn.date).toISOString().slice(0, 10);
+    if (days.at(-1)?.key !== key) days.push({ key, rows: [] });
+    days.at(-1)!.rows.push(txn);
+  }
+  // A day's total is only true when every row is on screen.
+  const complete = !cursor && !data?.nextCursor;
+  const dayTotal = (rows: NonNullable<typeof data>["items"]) => {
+    const net = rows.reduce((sum, t) => sum + (t.type === "DEBIT" ? -1 : 1) * Number(t.amount), 0);
+    return `${net < 0 ? "−" : "+"}${fmt(Math.abs(net))}`;
+  };
+
   function handleMonthChange(m: PayMonthSelection) {
     payMonths.setSelection(m);
     setCursor(undefined);
@@ -213,43 +225,14 @@ export default function PfTransactionsPage() {
         <PayMonthPicker {...payMonths} setSelection={handleMonthChange} />
       </div>
 
-      {/* Summary strip */}
-      <div className="bg-card grid grid-cols-2 overflow-hidden rounded-lg border sm:grid-cols-4 [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t sm:[&>*]:border-t-0 sm:[&>*+*]:border-l">
-        {[
-          {
-            label: "Total Debits",
-            value: summary ? fmt(summary.totalDebits) : "—",
-            icon: TrendingDown,
-            color: "text-red-500",
-          },
-          {
-            label: "Total Credits",
-            value: summary ? fmt(summary.totalCredits) : "—",
-            icon: TrendingUp,
-            color: "text-emerald-500",
-          },
-          {
-            label: "Net",
-            value: summary ? fmt(summary.totalCredits - summary.totalDebits) : "—",
-            icon: RefreshCw,
-            color: "text-foreground",
-          },
-          {
-            label: "Count",
-            value: summary?.totalCount?.toLocaleString() ?? "—",
-            icon: CreditCard,
-            color: "text-muted-foreground",
-          },
-        ].map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="px-4 py-3">
-            <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase">
-              <Icon className={`h-3.5 w-3.5 ${color}`} />
-              {label}
-            </p>
-            <p className="num mt-1 text-lg font-medium">{value}</p>
-          </div>
-        ))}
-      </div>
+      <StatStrip
+        items={[
+          { label: "Money out", value: summary ? fmt(summary.totalDebits) : "—" },
+          { label: "Money in", value: summary ? fmt(summary.totalCredits) : "—" },
+          { label: "Net", value: summary ? fmt(summary.totalCredits - summary.totalDebits) : "—" },
+          { label: "Transactions", value: summary?.totalCount?.toLocaleString() ?? "—" },
+        ]}
+      />
 
       {/* Filters */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -343,83 +326,78 @@ export default function PfTransactionsPage() {
         </div>
       ) : (
         <>
-          {/* Desktop table */}
-          <div className="hidden overflow-hidden rounded-lg border md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-muted/40 border-b">
-                  <th className="text-muted-foreground px-4 py-2.5 text-left text-xs font-medium tracking-wide uppercase">
-                    Date
-                  </th>
-                  <th className="text-muted-foreground px-4 py-2.5 text-left text-xs font-medium tracking-wide uppercase">
-                    Merchant
-                  </th>
-                  <th className="text-muted-foreground px-4 py-2.5 text-left text-xs font-medium tracking-wide uppercase">
-                    Category
-                  </th>
-                  <th className="text-muted-foreground px-4 py-2.5 text-right text-xs font-medium tracking-wide uppercase">
-                    Amount
-                  </th>
-                  <th className="w-10 px-4 py-2.5"></th>
+          <div className="bg-card shadow-card hidden overflow-hidden rounded-2xl md:block">
+            <table className="w-full table-fixed text-sm">
+              <colgroup>
+                <col />
+                <col className="w-[34%]" />
+                <col className="w-40" />
+                <col className="w-14" />
+              </colgroup>
+              <thead className="sr-only">
+                <tr>
+                  <th>Merchant</th>
+                  <th>Category</th>
+                  <th>Amount</th>
+                  <th>Delete</th>
                 </tr>
               </thead>
-              <tbody>
-                {data.items.map((txn) => (
-                  <tr
-                    key={txn.id}
-                    className="hover:bg-muted/20 border-b transition-colors last:border-0"
-                  >
-                    <td className="text-muted-foreground px-4 py-3 whitespace-nowrap">
-                      {new Date(txn.date).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                        timeZone: "UTC",
-                      })}
+              {days.map((day) => (
+                <tbody key={day.key}>
+                  <tr className="bg-muted/50 border-y first:border-t-0">
+                    <th colSpan={2} scope="rowgroup" className="px-4 py-1.5 text-left font-serif text-sm font-medium">
+                      {formatDay(day.key, { weekday: "long", month: "short", day: "numeric", year: "numeric" })}
+                    </th>
+                    <td className="num text-muted-foreground px-4 py-1.5 text-right text-xs">
+                      {complete && day.rows.length > 1 ? dayTotal(day.rows) : ""}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{txn.merchantName}</div>
-                      <div className="text-muted-foreground max-w-xs truncate text-xs">
-                        {txn.description}
-                      </div>
-                      {txn.goal && (
-                        <div className="text-xs text-emerald-700">Added to goal: {txn.goal.name}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <CategoryPicker
-                        value={txn.category}
-                        onChange={(newCat) => changeCategory(txn.id, newCat)}
-                        triggerClassName={`h-6 px-2 text-xs rounded-full ${CATEGORY_COLORS[txn.category] ?? CATEGORY_COLORS["Other"]}`}
-                      />
-                      {txn.needsCategory && (
-                        <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 ">
-                          Needs category
-                        </span>
-                      )}
-                    </td>
-                    <td
-                      className={`px-4 py-3 num text-right font-medium ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}
-                    >
-                      {txn.type === "DEBIT" ? "−" : "+"}
-                      {fmt(Number(txn.amount))}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button aria-label="Delete transaction"
-                        onClick={() => {
-                          if (confirm("Delete this transaction? This cannot be undone.")) {
-                            deleteTransaction.mutate({ id: txn.id });
-                          }
-                        }}
-                        className="text-muted-foreground transition-colors hover:text-red-500"
-                        title="Delete transaction"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </td>
+                    <td />
                   </tr>
-                ))}
-              </tbody>
+                  {day.rows.map((txn) => (
+                    <tr key={txn.id} className="hover:bg-muted/20 border-b transition-colors last:border-0">
+                      <td className="px-4 py-2.5">
+                        <div className="truncate font-medium">{txn.merchantName}</div>
+                        {txn.description && txn.description !== txn.merchantName && (
+                          <div className="text-muted-foreground truncate text-xs">{txn.description}</div>
+                        )}
+                        {txn.goal && <div className="truncate text-xs text-[#1A6644]">Added to goal: {txn.goal.name}</div>}
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <CategoryPicker
+                            value={txn.category}
+                            onChange={(newCat) => changeCategory(txn.id, newCat)}
+                            triggerClassName={`h-6 px-2 text-xs rounded-full ${CATEGORY_COLORS[txn.category] ?? CATEGORY_COLORS["Other"]}`}
+                          />
+                          {txn.needsCategory && (
+                            <span className="rounded-full bg-[#C9A86A]/20 px-2 py-0.5 text-xs font-medium text-[#7A5C14]">
+                              Needs category
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className={`num px-4 py-2.5 text-right font-medium ${txn.type === "CREDIT" ? "text-[#1A6644]" : ""}`}>
+                        {txn.type === "DEBIT" ? "−" : "+"}
+                        {fmt(Number(txn.amount))}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          aria-label={`Delete transaction from ${txn.merchantName}`}
+                          onClick={() => {
+                            if (confirm("Delete this transaction? This cannot be undone.")) {
+                              deleteTransaction.mutate({ id: txn.id });
+                            }
+                          }}
+                          className="hit-area text-muted-foreground transition-colors hover:text-[#A63F3F]"
+                          title="Delete transaction"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
             {data.nextCursor && (
               <div className="flex justify-center border-t py-3">
@@ -430,16 +408,26 @@ export default function PfTransactionsPage() {
             )}
           </div>
 
-          {/* Mobile card list */}
-          <div className="bg-card flex flex-col divide-y overflow-hidden rounded-lg border md:hidden">
-            {data.items.map((txn) => (
-              <TransactionCard
-                key={txn.id}
-                txn={{ ...txn, amount: Number(txn.amount) }}
-                onCategoryChange={changeCategory}
-                onDelete={(id) => deleteTransaction.mutate({ id })}
-                fmt={fmt}
-              />
+          {/* Mobile list */}
+          <div className="bg-card shadow-card flex flex-col divide-y overflow-hidden rounded-2xl md:hidden">
+            {days.map((day) => (
+              <section key={day.key} className="divide-y">
+                <h2 className="bg-muted/50 flex justify-between gap-2 px-4 py-1.5 font-serif text-sm font-medium">
+                  {formatDay(day.key, { weekday: "short", month: "short", day: "numeric" })}
+                  {complete && day.rows.length > 1 && (
+                    <span className="num text-muted-foreground font-sans text-xs">{dayTotal(day.rows)}</span>
+                  )}
+                </h2>
+                {day.rows.map((txn) => (
+                  <TransactionCard
+                    key={txn.id}
+                    txn={{ ...txn, amount: Number(txn.amount) }}
+                    onCategoryChange={changeCategory}
+                    onDelete={(id) => deleteTransaction.mutate({ id })}
+                    fmt={fmt}
+                  />
+                ))}
+              </section>
             ))}
             {data.nextCursor && (
               <div className="flex justify-center py-3">

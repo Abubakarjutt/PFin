@@ -6,15 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AuthShell, AuthHeading, AUTH_LABEL, AUTH_SECONDARY } from "../_components/auth-shell";
 import { useToast } from "@/lib/hooks/use-toast";
 import { Loader2, Eye, EyeOff } from "lucide-react";
-
-const FEATURES = [
-  "Import bank statements & SMS alerts",
-  "Auto-categorise your spending",
-  "Budgets, goals & recurring bills",
-  "Income-tax report by jurisdiction",
-];
 
 function LoginPageInner() {
   const router = useRouter();
@@ -55,247 +49,64 @@ function LoginPageInner() {
   };
 
   return (
-    <div className="flex min-h-screen">
+    <AuthShell>
+      <AuthHeading title="Welcome back">Sign in to your Trivio account.</AuthHeading>
 
-      {/* ── Left brand panel ── */}
-      <div
-        className="hidden lg:flex lg:w-[44%] xl:w-[46%] flex-col relative overflow-hidden"
-        style={{ background: "linear-gradient(170deg, #081B12 0%, #0C2A1B 55%, #0e2d1d 100%)" }}
-      >
-        {/* Ledger-line horizontal rule texture */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-          {Array.from({ length: 30 }).map((_, i) => (
-            <div
-              key={i}
-              className="absolute left-0 right-0"
-              style={{
-                top: `${i * 3.45}%`,
-                height: "1px",
-                background: "rgba(147,196,174,0.04)",
-              }}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="space-y-1.5">
+          <label htmlFor="email" className={AUTH_LABEL}>Email</label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="you@example.com"
+            value={form.email}
+            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+            required
+            autoComplete="email"
+            className="bg-card h-11 text-sm"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor="password" className={AUTH_LABEL}>Password</label>
+            <Link href="/forgot-password" className="text-primary text-xs font-medium hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••"
+              value={form.password}
+              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+              required
+              autoComplete="current-password"
+              className="bg-card h-11 pr-10 text-sm"
             />
-          ))}
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((v) => !v)}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-3 -translate-y-1/2 rounded transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
-        {/* Ambient glow */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: "radial-gradient(ellipse at 25% 65%, rgba(26,102,68,0.22) 0%, transparent 60%)",
-          }}
-        />
+        <Button type="submit" disabled={loading} className="h-11 w-full">
+          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {loading ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
 
-        <div className="relative flex flex-col justify-between h-full p-12 xl:p-16">
-          {/* Logo */}
-          <div className="flex items-center gap-2.5">
-            <div
-              className="flex h-8 w-8 items-center justify-center rounded-lg"
-              style={{ background: "rgba(147,196,174,0.07)", boxShadow: "inset 0 0 0 1px rgba(147,196,174,0.14)" }}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M2 2h12v3H2zM2 7h8v2H2zM2 11h5v2H2z" stroke="rgba(147,196,174,0.65)" strokeWidth="1.25" strokeLinejoin="round" fill="none"/>
-                <circle cx="11" cy="12" r="2.5" stroke="rgba(147,196,174,0.65)" strokeWidth="1.25"/>
-                <path d="M11 10.75v1.25l.75.5" stroke="rgba(147,196,174,0.65)" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </div>
-            <span
-              className="text-xs font-medium"
-              style={{ color: "rgba(244,243,239,0.5)", letterSpacing: "0.12em", textTransform: "uppercase" }}
-            >
-              Trivio
-            </span>
-          </div>
-
-          {/* Display content */}
-          <div>
-            <h1
-              style={{
-                fontFamily: "var(--font-serif)",
-                fontWeight: 400,
-                fontStyle: "italic",
-                fontSize: "clamp(2.5rem, 4vw, 3.75rem)",
-                lineHeight: 1.05,
-                letterSpacing: "-0.025em",
-                color: "rgba(244,243,239,0.88)",
-                marginBottom: "1.5rem",
-              }}
-            >
-              Know where
-              <br />
-              <span style={{ color: "rgba(147,196,174,0.6)", fontStyle: "normal", fontWeight: 300 }}>
-                it all goes.
-              </span>
-            </h1>
-
-            {/* Gold rule divider */}
-            <div className="flex items-center gap-3 mb-9">
-              <div
-                className="h-px w-10"
-                style={{ background: "linear-gradient(90deg, #C9A86A, rgba(201,168,106,0.2))" }}
-              />
-              <div className="w-1 h-1 rounded-full" style={{ background: "rgba(201,168,106,0.45)" }} />
-            </div>
-
-            {/* Feature list */}
-            <div className="space-y-4">
-              {FEATURES.map((f, i) => (
-                <div key={i} className="flex items-center gap-3.5">
-                  <div
-                    className="h-px w-4 shrink-0"
-                    style={{ background: `rgba(201,168,106,${0.3 + i * 0.08})` }}
-                  />
-                  <span className="text-sm" style={{ color: "rgba(244,243,239,0.72)", lineHeight: 1.5 }}>{f}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <p
-            className="text-xs"
-            style={{ color: "rgba(244,243,239,0.12)", letterSpacing: "0.05em" }}
-          >
-            © 2026 Trivio
-          </p>
-        </div>
+      <div className="border-border mt-8 border-t pt-6">
+        <p className="text-muted-foreground mb-3 text-center text-xs">New to Trivio?</p>
+        <Link href="/register" className={AUTH_SECONDARY}>Create a free account</Link>
       </div>
-
-      {/* ── Right form panel ── */}
-      <div className="flex flex-1 flex-col" style={{ background: "#FDFCF9" }}>
-
-        {/* Top bar */}
-        <div className="flex items-center justify-between px-6 py-4 sm:px-10 sm:py-5">
-          {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-2">
-            <div
-              className="flex h-7 w-7 items-center justify-center rounded-lg"
-              style={{ background: "rgba(26,102,68,0.07)", boxShadow: "inset 0 0 0 1px rgba(26,102,68,0.13)" }}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-                <path d="M2 2h12v3H2zM2 7h8v2H2zM2 11h5v2H2z" stroke="#1A6644" strokeWidth="1.25" strokeLinejoin="round" fill="none"/>
-              </svg>
-            </div>
-            <span className="text-sm font-medium" style={{ color: "hsl(var(--primary))" }}>Trivio</span>
-          </div>
-          <div className="hidden lg:block" />
-        </div>
-
-        {/* Form area */}
-        <div className="flex flex-1 items-center justify-center px-6 py-10 sm:px-10">
-          <div className="w-full max-w-[400px]">
-
-            {/* Eyebrow + heading */}
-            <div className="mb-9">
-              <h2
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontWeight: 400,
-                  fontSize: "2rem",
-                  letterSpacing: "-0.025em",
-                  lineHeight: 1.2,
-                  color: "hsl(var(--foreground))",
-                  margin: 0,
-                }}
-              >
-                Welcome back
-              </h2>
-              <p className="mt-2.5 text-sm" style={{ color: "hsl(var(--muted-foreground))", lineHeight: 1.5 }}>
-                Sign in to your Trivio account.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="email"
-                  className="block text-xs font-medium"
-                  style={{ color: "hsl(var(--muted-foreground))", letterSpacing: "0.07em", textTransform: "uppercase" }}
-                >
-                  Email
-                </label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={form.email}
-                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                  required
-                  autoComplete="email"
-                  className="h-11 text-sm bg-card"
-                  style={{ borderColor: "hsl(var(--border))" }}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="password"
-                    className="block text-xs font-medium"
-                    style={{ color: "hsl(var(--muted-foreground))", letterSpacing: "0.07em", textTransform: "uppercase" }}
-                  >
-                    Password
-                  </label>
-                  <Link
-                    href="/forgot-password"
-                    className="text-xs font-medium transition-colors"
-                    style={{ color: "hsl(var(--primary))" }}
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    value={form.password}
-                    onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                    required
-                    autoComplete="current-password"
-                    className="h-11 text-sm bg-card pr-10"
-                    style={{ borderColor: "hsl(var(--border))" }}
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-                    tabIndex={0}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-1.5">
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full h-11 text-sm font-medium rounded-xl"
-                  style={{ background: "hsl(var(--primary))", letterSpacing: "0.01em" }}
-                >
-                  {loading && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
-                  {loading ? "Signing in…" : "Sign in"}
-                </Button>
-              </div>
-            </form>
-
-            <div className="mt-8 pt-8" style={{ borderTop: "1px solid #E4E1D8" }}>
-              <p className="text-muted-foreground mb-4 text-center text-xs">
-                New to Trivio?
-              </p>
-              <Link
-                href="/register"
-                className="flex items-center justify-center w-full h-11 rounded-xl text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity,width] hover:border-primary/50 hover:text-foreground"
-                style={{ border: "1.5px solid #E4E1D8", color: "#374151" }}
-              >
-                Create a free account
-              </Link>
-            </div>
-
-          </div>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 

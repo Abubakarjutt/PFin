@@ -7,15 +7,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Loader2, Plus, Trash2, Target, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, Plus, Target, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { StatStrip } from "@/app/(app)/_components/stat-strip";
 import { toast } from "sonner";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDay } from "@/lib/utils";
 
-const STATUS_STYLE: Record<string, React.CSSProperties> = {
-  ACTIVE:    { color: "hsl(var(--primary))",  background: "rgba(26,102,68,0.08)",   border: "1px solid rgba(26,102,68,0.2)" },
-  COMPLETED: { color: "#2E7D52",  background: "rgba(147,196,174,0.15)", border: "1px solid rgba(147,196,174,0.35)" },
-  CANCELLED: { color: "hsl(var(--muted-foreground))",  background: "rgba(156,163,175,0.08)", border: "1px solid rgba(156,163,175,0.2)" },
-};
+/** What to set aside each month to reach the goal by its date. */
+function paceNote(
+  g: { targetAmount: number; currentAmount: number; targetDate: Date | string | null },
+  fmt: (n: number) => string
+): string {
+  const left = g.targetAmount - g.currentAmount;
+  if (left <= 0) return "Target reached. Mark it complete when you're done.";
+  if (!g.targetDate) return `${fmt(left)} to go`;
+  const days = (new Date(g.targetDate).getTime() - Date.now()) / 86_400_000;
+  if (days <= 0) return `${fmt(left)} to go, and the date has passed`;
+  const months = Math.max(1, Math.round(days / 30.44));
+  return months === 1
+    ? `${fmt(left)} to go within a month`
+    : `${fmt(Math.ceil((left / months) * 100) / 100)} a month gets you there`;
+}
 
 export default function GoalsPage() {
   const utils = trpc.useUtils();
@@ -75,28 +87,18 @@ export default function GoalsPage() {
         }
       />
 
-      {/* Summary */}
       {goals.some((g) => g.status === "ACTIVE") && (
-        <div className="grid grid-cols-3 gap-4">
-          {[
+        <StatStrip
+          items={[
+            { label: "Total saved", value: fmt(totalSaved), sub: "across active goals" },
             { label: "Total target", value: fmt(totalTarget) },
-            { label: "Total saved",  value: fmt(totalSaved) },
             { label: "Still needed", value: fmt(Math.max(0, totalTarget - totalSaved)) },
-          ].map((c) => (
-            <div
-              key={c.label}
-              className="rounded-2xl bg-card p-5"
-              style={{ boxShadow: "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)" }}
-            >
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
-              <p className="font-serif text-2xl font-medium num mt-2 text-foreground">{c.value}</p>
-            </div>
-          ))}
-        </div>
+          ]}
+        />
       )}
 
       {/* Filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(["ALL", "ACTIVE", "COMPLETED", "CANCELLED"] as const).map((s) => (
           <Button key={s} size="sm" variant={statusFilter === s ? "default" : "outline"} onClick={() => setStatusFilter(s)}>
             {s.charAt(0) + s.slice(1).toLowerCase()}
@@ -120,64 +122,79 @@ export default function GoalsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {goals.map((g) => (
-            <div
-              key={g.id}
-              className="rounded-2xl bg-card p-5 flex flex-col gap-3"
-              style={{ boxShadow: "0 0 0 1px rgba(15,17,23,0.04), 0 1px 2px rgba(15,17,23,0.04), 0 8px 24px -8px rgba(15,17,23,0.08)" }}
-            >
+            <article key={g.id} className="bg-card shadow-card flex flex-col rounded-2xl p-5">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-medium text-foreground">{g.name}</p>
-                  {g.description && <p className="text-xs text-muted-foreground mt-0.5">{g.description}</p>}
-                  {g.targetDate && (
-                    <p className="text-xs text-muted-foreground mt-0.5">Due: {new Date(g.targetDate).toLocaleDateString()}</p>
+                <div className="min-w-0">
+                  <h2 className="font-serif text-lg leading-snug break-words">{g.name}</h2>
+                  <p className="text-muted-foreground mt-0.5 text-xs">
+                    {g.targetDate ? `By ${formatDay(g.targetDate)}` : "No target date"}
+                    {g.status !== "ACTIVE" && `, ${g.status.toLowerCase()}`}
+                  </p>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button aria-label={`More actions for ${g.name}`} size="icon" variant="ghost" className="hit-area text-muted-foreground h-7 w-7 shrink-0">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {g.status === "ACTIVE" && (
+                      <>
+                        <DropdownMenuItem onClick={() => updateStatus.mutate({ id: g.id, status: "COMPLETED" })}>
+                          Mark complete
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => updateStatus.mutate({ id: g.id, status: "CANCELLED" })}>
+                          Cancel goal
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onClick={() => {
+                        if (confirm(`Delete "${g.name}"? This cannot be undone.`)) del.mutate({ id: g.id });
+                      }}
+                    >
+                      Delete goal
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              {g.description && <p className="text-muted-foreground mt-2 text-sm">{g.description}</p>}
+
+              <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
+                <span className="num text-2xl font-medium">{fmt(g.currentAmount)}</span>
+                <span className="text-muted-foreground text-xs">of <span className="num">{fmt(g.targetAmount)}</span></span>
+                <span className="num text-muted-foreground ml-auto text-xs">{g.progress}%</span>
+              </p>
+              <div
+                role="progressbar"
+                aria-label={`${g.name} progress`}
+                aria-valuenow={g.progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="bg-muted mt-2 h-2 overflow-hidden rounded-full"
+              >
+                <div
+                  className="h-full rounded-full transition-[width] duration-500"
+                  style={{ width: `${g.progress}%`, background: g.status === "ACTIVE" ? "#1A6644" : "#93C4AE" }}
+                />
+              </div>
+
+              {g.status === "ACTIVE" && (
+                <div className="mt-auto pt-3">
+                  <p className="text-muted-foreground mb-3 text-xs">{paceNote(g, fmt)}</p>
+                  {g.currentAmount >= g.targetAmount ? (
+                    <Button size="sm" className="w-full" onClick={() => updateStatus.mutate({ id: g.id, status: "COMPLETED" })}>
+                      Mark complete
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" className="w-full" onClick={() => { setContributeOpen(g.id); setContributeAmount(""); }}>
+                      Add funds
+                    </Button>
                   )}
                 </div>
-                <span
-                  className="text-xs font-bold px-1.5 py-0.5 rounded"
-                  style={STATUS_STYLE[g.status] ?? {}}
-                >
-                  {g.status}
-                </span>
-              </div>
-
-              {/* Progress bar */}
-              <div>
-                <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "rgba(228,225,216,0.6)" }}>
-                  <div
-                    className="h-full rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity,width] duration-500"
-                    style={{ width: `${g.progress}%`, background: g.status === "COMPLETED" ? "#93C4AE" : "#1A6644" }}
-                  />
-                </div>
-                <div className="flex justify-between text-xs mt-1.5">
-                  <span className="text-muted-foreground">{fmt(g.currentAmount)} saved</span>
-                  <span className="font-medium">{g.progress}% of {fmt(g.targetAmount)}</span>
-                </div>
-              </div>
-
-              {/* Actions */}
-              {g.status === "ACTIVE" && (
-                <div className="flex gap-2 pt-1">
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => { setContributeOpen(g.id); setContributeAmount(""); }}>
-                    Add funds
-                  </Button>
-                  <Button aria-label="Mark goal complete" size="sm" variant="ghost" className="text-emerald-600" onClick={() => updateStatus.mutate({ id: g.id, status: "COMPLETED" })} title="Mark complete">
-                    <CheckCircle2 className="h-4 w-4" />
-                  </Button>
-                  <Button aria-label="Cancel goal" size="sm" variant="ghost" className="text-muted-foreground" onClick={() => updateStatus.mutate({ id: g.id, status: "CANCELLED" })} title="Cancel">
-                    <XCircle className="h-4 w-4" />
-                  </Button>
-                  <Button aria-label="Delete goal" size="sm" variant="ghost" className="text-destructive" onClick={() => del.mutate({ id: g.id })} title="Delete">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
               )}
-              {g.status !== "ACTIVE" && (
-                <Button size="sm" variant="ghost" className="text-destructive self-start" onClick={() => del.mutate({ id: g.id })}>
-                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
-                </Button>
-              )}
-            </div>
+            </article>
           ))}
         </div>
       )}

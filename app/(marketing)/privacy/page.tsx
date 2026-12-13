@@ -9,14 +9,14 @@ const COMPANY = "Trivio";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-card">
-      <div className="max-w-3xl mx-auto px-6 py-16">
-        <Link href="/" className="text-sm text-slate-500 hover:text-slate-700">
+    <div className="min-h-screen bg-background px-4 py-10">
+      <div className="bg-card shadow-card mx-auto max-w-3xl rounded-2xl px-6 py-10 sm:px-12">
+        <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
           ← Back to {APP_NAME}
         </Link>
 
-        <h1 className="mt-8 text-3xl font-bold text-slate-900">Privacy Policy</h1>
-        <p className="text-slate-500 text-sm mt-1">Last updated: {LAST_UPDATED}</p>
+        <h1 className="mt-8 font-serif text-3xl font-medium">Privacy Policy</h1>
+        <p className="text-muted-foreground text-sm mt-1">Last updated: {LAST_UPDATED}</p>
 
         <Section title="1. Who we are">
           <p>
@@ -117,8 +117,8 @@ export default function PrivacyPolicyPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-10">
-      <h2 className="text-xl font-semibold text-slate-800">{title}</h2>
-      <div className="mt-3 text-slate-600 space-y-3 text-sm leading-relaxed">{children}</div>
+      <h2 className="font-serif text-xl font-medium text-foreground">{title}</h2>
+      <div className="mt-3 text-muted-foreground space-y-3 text-sm leading-relaxed">{children}</div>
     </section>
   );
 }

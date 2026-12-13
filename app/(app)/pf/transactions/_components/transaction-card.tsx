@@ -41,10 +41,6 @@ interface Props {
 export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props) {
   const avatarClasses = AVATAR_BG[txn.category] ?? AVATAR_BG["Other"];
   const initial = txn.merchantName.charAt(0).toUpperCase();
-  const dateStr = new Date(txn.date).toLocaleDateString("en-US", {
-    month: "short", day: "numeric", timeZone: "UTC",
-  });
-
   return (
     <div className="flex items-center gap-3 px-4 py-3 bg-card hover:bg-muted/20 transition-colors">
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarClasses}`}>
@@ -53,7 +49,6 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">{txn.merchantName}</p>
         <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-xs text-muted-foreground">{dateStr}</span>
           <CategoryPicker
             value={txn.category}
             onChange={(cat) => onCategoryChange(txn.id, cat)}
@@ -62,7 +57,7 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
         </div>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <span className={`num text-sm font-semibold ${txn.type === "DEBIT" ? "text-red-500" : "text-emerald-500"}`}>
+        <span className={`num text-sm font-semibold ${txn.type === "CREDIT" ? "text-[#1A6644]" : ""}`}>
           {txn.type === "DEBIT" ? "−" : "+"}{fmt(txn.amount)}
         </span>
         <button
@@ -72,7 +67,7 @@ export function TransactionCard({ txn, onCategoryChange, onDelete, fmt }: Props)
               onDelete(txn.id);
             }
           }}
-          className="hit-area text-muted-foreground hover:text-red-500 transition-colors"
+          className="hit-area text-muted-foreground hover:text-[#A63F3F] transition-colors"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

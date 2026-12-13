@@ -22,3 +22,11 @@ export function formatDate(date: Date | string): string {
     day: "numeric",
   }).format(d);
 }
+
+/** A stored calendar date (midnight UTC), shown as that same day in every time zone. */
+export function formatDay(
+  date: Date | string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }
+): string {
+  return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(date));
+}

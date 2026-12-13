@@ -22,21 +22,20 @@ function DataExportCard() {
   });
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 space-y-3">
+    <div className="rounded-2xl bg-card shadow-card p-6 space-y-3">
       <div className="flex items-start gap-3">
-        <Download className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
+        <Download className="h-5 w-5 text-primary mt-0.5 shrink-0" />
         <div>
           <p className="text-sm font-semibold">Export your data</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Download a copy of all your data in JSON format — invoices, bills, journals, contacts, budgets,
-            and chat history (GDPR Article 20).
+            Download your profile, budgets, goals and transactions as a JSON file (GDPR Article 20).
           </p>
         </div>
       </div>
       <button
         onClick={() => exportData.mutate()}
         disabled={exportData.isPending}
-        className="flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-800 disabled:opacity-50 transition-colors"
+        className="flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 disabled:opacity-50 transition-colors"
       >
         <Download className="h-3.5 w-3.5" />
         {exportData.isPending ? "Preparing export…" : "Download my data"}
@@ -53,7 +52,7 @@ function AuditLogCard() {
   );
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 space-y-3">
+    <div className="rounded-2xl bg-card shadow-card p-6 space-y-3">
       <div className="flex items-start gap-3">
         <Shield className="h-5 w-5 text-primary mt-0.5 shrink-0" />
         <div>
@@ -105,7 +104,7 @@ function DeleteAccountCard() {
   });
 
   return (
-    <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 space-y-3">
+    <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 space-y-3">
       <div className="flex items-start gap-3">
         <AlertTriangle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
         <div>

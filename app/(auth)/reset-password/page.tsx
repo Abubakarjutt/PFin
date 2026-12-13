@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AuthShell, AuthHeading, AUTH_LABEL } from "../_components/auth-shell";
 import { useToast } from "@/lib/hooks/use-toast";
 import { Loader2, ArrowLeft } from "lucide-react";
 
@@ -57,7 +58,7 @@ function ResetPasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="password" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <Label htmlFor="password" className={AUTH_LABEL}>
           New password
         </Label>
         <Input
@@ -68,11 +69,11 @@ function ResetPasswordForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
-          className="h-12 text-base border-border focus-visible:border-primary focus-visible:ring-primary/20"
+          className="bg-card h-11"
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="confirm" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <Label htmlFor="confirm" className={AUTH_LABEL}>
           Confirm password
         </Label>
         <Input
@@ -83,14 +84,13 @@ function ResetPasswordForm() {
           onChange={(e) => setConfirm(e.target.value)}
           required
           minLength={8}
-          className="h-12 text-base border-border focus-visible:border-primary focus-visible:ring-primary/20"
+          className="bg-card h-11"
         />
       </div>
       <Button
         type="submit"
         disabled={loading}
-        className="w-full h-12 text-base font-semibold rounded-xl"
-        style={{ background: "hsl(var(--primary))" }}
+        className="h-11 w-full"
       >
         {loading && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
         {loading ? "Updating…" : "Set new password"}
@@ -101,26 +101,17 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F4F3EF] px-5 py-12">
-      <div className="w-full max-w-[440px]">
+    <AuthShell>
+      <AuthHeading title="Set new password">Choose a strong password for your account.</AuthHeading>
 
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8 group"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-          Back to sign in
-        </Link>
+      <Suspense fallback={<div className="text-muted-foreground text-sm">Loading…</div>}>
+        <ResetPasswordForm />
+      </Suspense>
 
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">Set new password</h1>
-          <p className="text-sm text-muted-foreground mb-8">Choose a strong password for your account.</p>
-
-          <Suspense fallback={<div className="text-sm text-muted-foreground">Loading…</div>}>
-            <ResetPasswordForm />
-          </Suspense>
-        </div>
-      </div>
-    </div>
+      <Link href="/login" className="text-muted-foreground hover:text-foreground mt-6 inline-flex items-center gap-1.5 text-sm">
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to sign in
+      </Link>
+    </AuthShell>
   );
 }

@@ -4,7 +4,10 @@ import Link from "next/link";
 import { trpc } from "@/lib/trpc/client";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { FiscalYearPicker } from "./_components/fiscal-year-picker";
-import { TaxSummaryCards } from "./_components/tax-summary-cards";
+import { StatStrip } from "@/app/(app)/_components/stat-strip";
+import { COLORS } from "@/app/(app)/budgets/_components/types";
+import { JurisdictionPicker } from "@/app/(app)/settings/_components/jurisdiction-picker";
+import { formatCurrency, formatDay } from "@/lib/utils";
 import { TaxSectionColumn } from "./_components/tax-section-column";
 import { TaxSectionDrawer } from "./_components/tax-section-drawer";
 import { Loader2 } from "lucide-react";
@@ -12,6 +15,7 @@ import { Loader2 } from "lucide-react";
 export default function TaxReportPage() {
   const { data: org } = trpc.org.get.useQuery();
   const currency = org?.currency ?? "USD";
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   const { data: yearsData, isLoading: yearsLoading } = trpc.taxReport.availableYears.useQuery(
     undefined,
@@ -90,21 +94,26 @@ export default function TaxReportPage() {
                 </div>
               ) : report ? (
                 <>
-                  <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                    <strong>Estimate only.</strong> Figures are based on imported bank statement
-                    transactions categorised in the Personal Finance module. Invoices, bills, and
-                    journal entries from the accounting module are not included. Review each section
-                    with a qualified tax professional before filing.
+                  <p className="text-muted-foreground mb-5 max-w-[70ch] text-sm">
+                    An estimate from the transactions in this app. Check each section with a tax
+                    professional before you file.
+                  </p>
+
+                  <div className="mb-8">
+                    <StatStrip
+                      items={[
+                        { label: "Total income", value: fmt(report.summary.totalIncome) },
+                        { label: "Total deductions", value: fmt(report.summary.totalDeductions) },
+                        {
+                          label: report.summary.taxableIncome < 0 ? "Tax loss" : "Taxable income",
+                          value: fmt(Math.abs(report.summary.taxableIncome)),
+                          tone: report.summary.taxableIncome < 0 ? COLORS.red : undefined,
+                        },
+                      ]}
+                    />
                   </div>
 
-                  <TaxSummaryCards
-                    totalIncome={report.summary.totalIncome}
-                    totalDeductions={report.summary.totalDeductions}
-                    taxableIncome={report.summary.taxableIncome}
-                    currency={currency}
-                  />
-
-                  <div className="flex gap-4">
+                  <div className="grid gap-6 md:grid-cols-2">
                     <TaxSectionColumn
                       type="income"
                       sections={report.sections}
@@ -120,25 +129,20 @@ export default function TaxReportPage() {
                   </div>
 
                   <p className="mt-6 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-                    Period: {report.periodStart} – {report.periodEnd}
+                    Period: {formatDay(report.periodStart)} to {formatDay(report.periodEnd)}
                   </p>
                 </>
               ) : null
             ) : (
-              <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <strong>No tax jurisdiction configured.</strong> Set your jurisdiction in
-                    Settings to unlock the income tax (personal finance) report.
-                  </div>
-                  <Link
-                    href="/settings"
-                    className="inline-block shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                    style={{ background: "hsl(var(--primary))", color: "#fff" }}
-                  >
-                    Go to Settings
-                  </Link>
+              <div className="bg-card shadow-card mx-auto mt-6 max-w-lg space-y-4 rounded-2xl p-6">
+                <div>
+                  <h2 className="font-serif text-lg font-medium">Where do you file tax?</h2>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    Pick a place and your transactions are sorted into its income and deduction
+                    sections. You can change it later in Settings.
+                  </p>
                 </div>
+                <JurisdictionPicker />
               </div>
             )}
 

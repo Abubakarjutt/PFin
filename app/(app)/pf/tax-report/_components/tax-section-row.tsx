@@ -23,34 +23,23 @@ export function TaxSectionRow({ section, currency, onClick }: Props) {
   return (
     <button
       onClick={onClick}
-      className="w-full text-left flex items-center gap-3 rounded-xl px-4 py-3 transition-colors"
-      style={{
-        background: hasData ? "#fff" : "#FAFAF9",
-        border: "1px solid #E4E1D8",
-        opacity: hasData ? 1 : 0.6,
-        cursor: "pointer",
-      }}
-      onMouseEnter={e => { if (hasData) (e.currentTarget as HTMLButtonElement).style.background = "#F9F8F5" }}
-      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = hasData ? "#fff" : "#FAFAF9" }}
+      className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors ${
+        hasData ? "bg-card shadow-card hover:bg-accent/40" : "border-border hover:bg-card border border-dashed"
+      }`}
     >
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" style={{ color: "hsl(var(--foreground))" }}>{section.label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>{section.reference}</p>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{section.label}</p>
+        <p className="text-muted-foreground mt-0.5 text-xs">{section.reference}</p>
       </div>
-      <div className="text-right flex-shrink-0">
-        <p
-          className="text-sm font-semibold"
-          style={{ color: section.type === "income" ? "#1A6644" : "#C04545" }}
-        >
-          {hasData ? fmt(section.total) : "—"}
-        </p>
+      <div className="shrink-0 text-right">
+        <p className="num text-sm font-medium">{hasData ? fmt(section.total) : "—"}</p>
         {hasData && (
-          <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {section.transactionCount} txn{section.transactionCount !== 1 ? "s" : ""}
+          <p className="text-muted-foreground text-xs">
+            {section.transactionCount} transaction{section.transactionCount !== 1 ? "s" : ""}
           </p>
         )}
       </div>
-      <ChevronRight className="h-4 w-4 flex-shrink-0" style={{ color: "#D1D5DB" }} />
+      <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
     </button>
   )
 }

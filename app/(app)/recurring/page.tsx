@@ -14,9 +14,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
-import { Loader2, Plus, Trash2, RefreshCw, CheckCircle2, AlertCircle, MoreVertical } from "lucide-react";
+import { Loader2, Plus, RefreshCw, CheckCircle2, AlertCircle, MoreHorizontal } from "lucide-react";
+import { StatStrip } from "@/app/(app)/_components/stat-strip";
+import { COLORS } from "@/app/(app)/budgets/_components/types";
 import { toast } from "sonner";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDay } from "@/lib/utils";
 
 const FREQUENCIES = ["DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "QUARTERLY", "YEARLY"] as const;
 
@@ -78,7 +80,7 @@ export default function RecurringPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        title="Recurring Items"
+        title="Recurring"
         description="Track regular income and expenses. Mark them paid to advance the due date."
         action={
           items.length > 0 ? (
@@ -89,21 +91,19 @@ export default function RecurringPage() {
         }
       />
 
-      {/* Monthly summary */}
-      {summary && (
-        <div className="grid grid-cols-3 gap-4">
-          {[
-            { label: "Monthly income", value: fmt(summary.monthlyIncome), color: "text-emerald-600" },
-            { label: "Monthly expenses", value: fmt(summary.monthlyExpense), color: "text-red-600" },
-            { label: "Monthly net", value: fmt(summary.monthlyNet), color: summary.monthlyNet >= 0 ? "text-emerald-600" : "text-red-600" },
-          ].map((c) => (
-            <div key={c.label} className="rounded-xl border bg-card p-4">
-              <p className="text-xs text-muted-foreground">{c.label}</p>
-              <p className={`text-2xl font-semibold num mt-1 ${c.color}`}>{c.value}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">normalised monthly equivalent</p>
-            </div>
-          ))}
-        </div>
+      {summary && items.length > 0 && (
+        <StatStrip
+          items={[
+            { label: "In each month", value: fmt(summary.monthlyIncome) },
+            { label: "Out each month", value: fmt(summary.monthlyExpense) },
+            {
+              label: "Left each month",
+              value: fmt(summary.monthlyNet),
+              sub: "weekly and yearly items are averaged by month",
+              tone: summary.monthlyNet >= 0 ? COLORS.green : COLORS.red,
+            },
+          ]}
+        />
       )}
 
       {isLoading ? (
@@ -122,21 +122,21 @@ export default function RecurringPage() {
         <div className="space-y-6">
           {dueItems.length > 0 && (
             <section>
-              <h3 className="text-sm font-semibold text-red-600 flex items-center gap-1.5 mb-3">
+              <h2 className="font-serif text-lg text-[#A63F3F] flex items-center gap-1.5 mb-3">
                 <AlertCircle className="h-4 w-4" /> Due now ({dueItems.length})
-              </h3>
+              </h2>
               <RecurringList items={dueItems} onPaid={(id, record) => markPaid.mutate({ id, recordTransaction: record })} onToggle={(id, v) => toggle.mutate({ id, isActive: v })} onDelete={(id) => del.mutate({ id })} fmt={fmt} />
             </section>
           )}
           {upcomingItems.length > 0 && (
             <section>
-              <h3 className="text-sm font-semibold text-muted-foreground mb-3">Upcoming ({upcomingItems.length})</h3>
+              <h2 className="font-serif text-lg mb-3">Upcoming ({upcomingItems.length})</h2>
               <RecurringList items={upcomingItems} onPaid={(id, record) => markPaid.mutate({ id, recordTransaction: record })} onToggle={(id, v) => toggle.mutate({ id, isActive: v })} onDelete={(id) => del.mutate({ id })} fmt={fmt} />
             </section>
           )}
           {inactiveItems.length > 0 && (
             <section>
-              <h3 className="text-sm font-semibold text-muted-foreground mb-3">Inactive ({inactiveItems.length})</h3>
+              <h2 className="font-serif text-lg mb-3">Paused ({inactiveItems.length})</h2>
               <RecurringList items={inactiveItems} onPaid={(id, record) => markPaid.mutate({ id, recordTransaction: record })} onToggle={(id, v) => toggle.mutate({ id, isActive: v })} onDelete={(id) => del.mutate({ id })} fmt={fmt} />
             </section>
           )}
@@ -225,55 +225,70 @@ function RecurringList({ items, onPaid, onToggle, onDelete, fmt }: {
   fmt: (n: number) => string;
 }) {
   return (
-    <div className="divide-y rounded-xl border bg-card overflow-hidden">
-      {items.map((item) => (
-        <div key={item.id} className={`flex items-center gap-4 px-4 py-3 ${!item.isActive ? "opacity-50" : ""}`}>
-          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${item.type === "INCOME" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-            {item.type === "INCOME" ? "+" : "−"}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{item.name}</p>
-            <p className="text-xs text-muted-foreground">
-              {item.frequency.charAt(0) + item.frequency.slice(1).toLowerCase()}
-              {item.category ? ` · ${item.category}` : ""}
-              {" · "}
-              {item.isDue ? <span className="text-red-600 font-medium">Due now</span>
-                : item.daysUntilDue <= 7 ? <span className="text-amber-600">Due in {item.daysUntilDue}d</span>
-                : `Due in ${item.daysUntilDue}d`}
+    <ul className="bg-card shadow-card divide-y overflow-hidden rounded-2xl">
+      {items.map((item) => {
+        const income = item.type === "INCOME";
+        const due = item.isActive && item.isDue;
+        const soon = item.isActive && !item.isDue && item.daysUntilDue <= 7;
+        const when = !item.isActive ? "Paused" : due ? "Due now" : item.daysUntilDue === 1 ? "Due tomorrow" : `Due in ${item.daysUntilDue} days`;
+        return (
+          <li key={item.id} className="flex items-center gap-3 px-4 py-3 sm:gap-4">
+            {/* The calendar stub: a bill is mostly about when. */}
+            <time
+              dateTime={formatDay(item.nextDueDate, { year: "numeric", month: "2-digit", day: "2-digit" })}
+              className={`flex w-11 shrink-0 flex-col items-center rounded-lg py-1 ${due ? "bg-[#C05151]/10 text-[#A63F3F]" : "bg-muted text-foreground"}`}
+            >
+              <span className="num text-lg leading-none font-medium">{formatDay(item.nextDueDate, { day: "numeric" })}</span>
+              <span className="mt-0.5 text-xs">{formatDay(item.nextDueDate, { month: "short" })}</span>
+            </time>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{item.name}</p>
+              <p className="text-muted-foreground text-xs">
+                <span className={due ? "font-medium text-[#A63F3F]" : soon ? "font-medium text-[#7A5C14]" : ""}>{when}</span>
+                {`, ${item.frequency.toLowerCase()}`}
+                {item.category && <span className="hidden sm:inline">{`, ${item.category}`}</span>}
+              </p>
+            </div>
+            <p className={`num shrink-0 text-sm font-medium ${income ? "text-[#1A6644]" : ""}`}>
+              {income ? "+" : "−"}{fmt(item.amount)}
             </p>
-          </div>
-          <p className={`text-sm font-semibold num shrink-0 ${item.type === "INCOME" ? "text-emerald-600" : ""}`}>
-            {fmt(item.amount)}
-          </p>
-          <div className="flex gap-1 shrink-0">
             {item.isActive && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button aria-label="Mark paid" size="icon" variant="ghost" className="hit-area h-7 w-7 text-emerald-600" title="Mark paid">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  <Button aria-label={`Mark ${item.name} paid`} size="sm" variant="outline" className="hit-area h-8 shrink-0 px-2 sm:px-3">
+                    <CheckCircle2 className="h-4 w-4 sm:hidden" />
+                    <span className="hidden sm:inline">{income ? "Mark received" : "Mark paid"}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onPaid(item.id, false)}>
-                    <CheckCircle2 className="h-3.5 w-3.5 mr-2" />
-                    Mark as paid
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onPaid(item.id, true)}>
-                    <MoreVertical className="h-3.5 w-3.5 mr-2" />
-                    Mark paid &amp; record transaction
-                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onPaid(item.id, false)}>Just move to the next date</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onPaid(item.id, true)}>Also add it to transactions</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button aria-label={item.isActive ? "Deactivate" : "Activate"} size="icon" variant="ghost" className="hit-area h-7 w-7" title={item.isActive ? "Deactivate" : "Activate"} onClick={() => onToggle(item.id, !item.isActive)}>
-              <RefreshCw className={`h-3.5 w-3.5 ${item.isActive ? "text-muted-foreground" : "text-primary"}`} />
-            </Button>
-            <Button aria-label="Delete recurring item" size="icon" variant="ghost" className="h-7 w-7 text-destructive" title="Delete" onClick={() => onDelete(item.id)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      ))}
-    </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button aria-label={`More actions for ${item.name}`} size="icon" variant="ghost" className="hit-area text-muted-foreground h-7 w-7 shrink-0">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onToggle(item.id, !item.isActive)}>
+                  {item.isActive ? "Pause" : "Resume"}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={() => {
+                    if (confirm(`Delete "${item.name}"? This cannot be undone.`)) onDelete(item.id);
+                  }}
+                >
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

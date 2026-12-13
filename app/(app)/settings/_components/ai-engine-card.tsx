@@ -48,8 +48,8 @@ export function AiEngineCard() {
           : "Model missing";
 
   return (
-    <div className="border-border bg-card space-y-4 rounded-xl border p-6">
-      <h2 className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">
+    <div className="bg-card shadow-card space-y-4 rounded-2xl p-6">
+      <h2 className="text-sm font-semibold">
         AI Assistant
       </h2>
       <p className="text-muted-foreground text-sm">

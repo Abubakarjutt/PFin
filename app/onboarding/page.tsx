@@ -4,7 +4,7 @@ import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc/client";
 import { useToast } from "@/lib/hooks/use-toast";
-import { Progress } from "@/components/ui/progress";
+import { TrivioMark } from "@/components/trivio-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,8 +85,6 @@ export default function OnboardingPage() {
     onSuccess: () => router.push("/dashboard"),
     onError: (err) => toast({ variant: "destructive", title: err.message }),
   });
-
-  const progress = step === 1 ? 33 : step === 2 ? 66 : 100;
 
   const handleFile = useCallback((f: File) => {
     if (!getFileCategory(f)) {
@@ -203,18 +201,28 @@ export default function OnboardingPage() {
   const stepLabels = fileCategory === "image" ? IMAGE_STEP_LABELS : PDF_STEP_LABELS;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-lg space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold text-lg">A</div>
-          <h1 className="text-2xl font-bold">Set up Trivio</h1>
-          <p className="text-muted-foreground text-sm">
-            {step < 3 ? `Step ${step} of 3 — takes about 2 minutes` : "Step 3 of 3 — choose how to begin"}
-          </p>
+          <div className="bg-primary text-primary-foreground inline-flex h-10 w-10 items-center justify-center rounded-xl">
+            <TrivioMark className="h-5 w-5" />
+          </div>
+          <h1 className="font-serif text-2xl font-medium">Set up Trivio</h1>
+          <p className="text-muted-foreground text-sm">It takes about 2 minutes.</p>
         </div>
 
-        <Progress value={progress} className="h-2" />
+        <ol className="grid grid-cols-3 gap-2 text-xs">
+          {["Profile", "Currency", "First data"].map((name, i) => (
+            <li
+              key={name}
+              aria-current={step === i + 1 ? "step" : undefined}
+              className={`border-t-2 pt-2 ${step > i ? "border-primary text-foreground font-medium" : "border-border text-muted-foreground"}`}
+            >
+              {i + 1}. {name}
+            </li>
+          ))}
+        </ol>
 
         {/* Step 1: Business Info */}
         {step === 1 && (
@@ -331,8 +339,8 @@ export default function OnboardingPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-lg">
-                  🚀
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10">
+                  <Sparkles className="h-5 w-5 text-primary" />
                 </div>
                 <div>
                   <CardTitle>Get started</CardTitle>
@@ -362,7 +370,7 @@ export default function OnboardingPage() {
                   {loadSampleData.isPending ? (
                     <><Loader2 className="h-4 w-4 animate-spin mr-2" />Loading sample data…</>
                   ) : (
-                    "Load sample data & explore →"
+                    "Load sample data and explore"
                   )}
                 </Button>
               </div>
@@ -410,9 +418,9 @@ export default function OnboardingPage() {
                       />
                     </div>
 
-                    <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
-                      <ShieldCheck className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
-                      <p className="text-xs text-emerald-700">
+                    <div className="flex items-start gap-2 rounded-lg bg-secondary px-3 py-2">
+                      <ShieldCheck className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                      <p className="text-xs text-foreground">
                         Account numbers and card details are redacted before any data leaves this app.
                       </p>
                     </div>
@@ -434,7 +442,7 @@ export default function OnboardingPage() {
                       return (
                         <div key={key} className="flex items-center gap-2">
                           <div className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0
-                            ${isDone ? "bg-emerald-500" : isActive ? "bg-primary" : "bg-muted"}`}>
+                            ${isDone ? "bg-primary" : isActive ? "bg-primary" : "bg-muted"}`}>
                             {isDone ? (
                               <span className="text-white text-xs">✓</span>
                             ) : isActive ? (
@@ -443,7 +451,7 @@ export default function OnboardingPage() {
                               <span className="text-muted-foreground text-xs">{idx + 1}</span>
                             )}
                           </div>
-                          <p className={`text-xs font-medium ${isDone ? "text-emerald-700" : isActive ? "text-foreground" : "text-muted-foreground"}`}>
+                          <p className={`text-xs font-medium ${isDone ? "text-primary" : isActive ? "text-foreground" : "text-muted-foreground"}`}>
                             {label}
                           </p>
                         </div>

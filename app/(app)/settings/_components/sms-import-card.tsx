@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc/client";
 import { getDesktop } from "@/lib/desktop";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,9 @@ export function SmsImportCard() {
   const [draft, setDraft] = useState("");
   const [access, setAccess] = useState<Access | null>(null);
   const [showSuggest, setShowSuggest] = useState(false);
+  // The server renders nothing here; the first browser render must match even if the data is already cached.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const save = trpc.smsImport.saveSource.useMutation({
     onSuccess: () => utils.smsImport.getSource.invalidate(),
@@ -48,7 +51,7 @@ export function SmsImportCard() {
     retry: false,
   });
 
-  if (!data?.platformSupported) return null;
+  if (!mounted || !data?.platformSupported) return null;
 
   const source = data.source;
   const senders = source?.senderIds ?? [];

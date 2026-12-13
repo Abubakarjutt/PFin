@@ -12,15 +12,6 @@ export const fraunces = localFont({
   display: "swap",
 });
 
-/** Same Fraunces, under the name the sign-in pages use. */
-export const frauncesDisplay = localFont({
-  src: [
-    { path: "./fraunces.woff2", weight: "300 700", style: "normal" },
-    { path: "./fraunces-italic.woff2", weight: "300 700", style: "italic" },
-  ],
-  variable: "--font-display",
-});
-
 export const dmSans = localFont({
   src: [{ path: "./dm-sans.woff2", weight: "300 700", style: "normal" }],
   variable: "--font-sans",
@@ -35,9 +26,4 @@ export const dmMono = localFont({
   ],
   variable: "--font-mono",
   display: "swap",
-});
-
-export const outfit = localFont({
-  src: [{ path: "./outfit.woff2", weight: "300 700", style: "normal" }],
-  variable: "--font-sans",
 });

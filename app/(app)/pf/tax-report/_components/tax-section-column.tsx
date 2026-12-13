@@ -19,16 +19,10 @@ interface Props {
 export function TaxSectionColumn({ type, sections, currency, onSectionClick }: Props) {
   const filtered = sections.filter(s => s.type === type)
   const heading  = type === "income" ? "Income" : "Deductions"
-  const color    = type === "income" ? "#1A6644" : "#C04545"
 
   return (
-    <div className="flex-1 min-w-0">
-      <p
-        className="text-xs font-bold uppercase tracking-widest mb-3"
-        style={{ color, letterSpacing: "0.12em" }}
-      >
-        {heading}
-      </p>
+    <div className="min-w-0">
+      <h2 className="mb-3 font-serif text-lg font-medium">{heading}</h2>
       <div className="flex flex-col gap-2">
         {filtered.map(section => (
           <TaxSectionRow
