@@ -651,6 +651,10 @@ function createWindow(): BrowserWindow {
           height: 32px; z-index: 2147483647; pointer-events: none;
           -webkit-app-region: drag;
         }
+        /* The traffic lights sit at the top left: keep the brand and menu button clear of them.
+           The narrow layout appears when the window is zoomed in. */
+        .app-sidebar { padding-top: 46px !important; }
+        .app-mobile-header { padding-left: 88px !important; }
         a, button, input, select, textarea, label, summary, [contenteditable="true"],
         [role="button"], [role="link"], [role="tab"], [role="switch"], [role="radio"],
         [role="checkbox"], [role="menuitem"], [role="option"], [role="combobox"],

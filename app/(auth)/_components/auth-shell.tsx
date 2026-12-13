@@ -53,7 +53,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="bg-background flex min-w-0 flex-1 flex-col">
-        <div className="text-primary flex items-center gap-2 px-6 py-5 sm:px-10 lg:invisible">
+        <div className="app-mobile-header text-primary flex items-center gap-2 px-6 py-5 sm:px-10 lg:invisible">
           <TrivioMark className="h-5 w-5" />
           <span className="font-serif text-base">Trivio</span>
         </div>

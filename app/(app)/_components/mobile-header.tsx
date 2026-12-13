@@ -10,7 +10,7 @@ interface Props {
 export function MobileHeader({ orgName, onMenuClick }: Props) {
   return (
     <header
-      className="sticky top-0 z-40 flex md:hidden items-center justify-between px-4 py-3 backdrop-blur-sm bg-background/95 border-b border-border/60"
+      className="app-mobile-header sticky top-0 z-40 flex md:hidden items-center justify-between px-4 py-3 backdrop-blur-sm bg-background/95 border-b border-border/60"
     >
       <button
         aria-label="Open menu"

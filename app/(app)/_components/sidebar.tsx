@@ -110,7 +110,7 @@ export function Sidebar({
       `}</style>
 
       <div
-        className="relative flex h-full w-56 flex-col gap-1 overflow-hidden px-3 py-5"
+        className="app-sidebar relative flex h-full w-56 flex-col gap-1 overflow-hidden px-3 py-5"
         style={{
           background: "linear-gradient(178deg, #0C2A1B 0%, #0A2116 60%, #081B12 100%)",
           borderRight: "1px solid rgba(8,27,18,0.9)",
