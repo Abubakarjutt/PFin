@@ -79,6 +79,7 @@ const spend = (merchantName: string, amount: number, extra: Record<string, unkno
 });
 
 type DoneEvent = {
+  surfaces?: { component: string }[];
   conversationId: string;
   content: string;
   pendingActions: {
@@ -490,7 +491,7 @@ describe("panels in the chat", () => {
     const r = await send({ message: "where did my money go?" });
     const [panel] = panelsOf(r.done);
     expect(panel!.component).toBe("SpendingBreakdown");
-    expect(seen.at(-1)!.at(-1)!.content).toMatch(/The panel is on screen/);
+    expect(seen.at(-1)!.at(-1)!.content).toMatch(/A panel on screen already shows these figures/);
     expect(seen.at(-1)!.at(-1)!.content).not.toMatch(/createSurface/);
     const saved = await db.chatMessage.findFirst({
       where: { conversationId: r.done!.conversationId, role: "assistant" },
@@ -668,5 +669,53 @@ describe("a local model that is too slow", () => {
     });
     const down = (await send({ message: "hello" })).events.error as { message: string; code?: string };
     expect(down.code).toBe("needs_setup");
+  });
+});
+
+describe("replies and saved panels", () => {
+  it("opens the planner when asked to plan, even if the model only asks questions", async () => {
+    const me = await newUser();
+    signedIn = me.userId;
+    script.push(() => "What is your income this month?");
+    const { done } = await send({ message: "Help me plan my budget for this month" });
+    expect(done!.surfaces!.map((s) => s.component)).toEqual(["PlanBuilder"]);
+    expect(done!.content).toMatch(/Nothing is saved until/);
+  });
+
+  it("shows no budget panel beside category limits that have no plan", async () => {
+    const me = await newUser();
+    signedIn = me.userId;
+    await me.api.budgets.create({ name: "Food", category: "Groceries", limitAmount: 200 });
+    script.push((_m, n) => call(n, "list_budgets", {}));
+    script.push(() => "Groceries: 0 of 200.");
+    const { done } = await send({ message: "Show my budgets" });
+    expect(done!.surfaces).toEqual([]);
+  });
+
+  it("knows which rows of an old list were dealt with", async () => {
+    const me = await newUser();
+    const stranger = await newUser();
+    const txn = await me.api.statementTransactions.create({
+      date: localDateString(),
+      description: "Mystery",
+      merchantName: "Mystery",
+      amount: 10,
+      type: "DEBIT",
+      category: "Groceries",
+    });
+    const bill = await me.api.recurringItems.create({
+      name: "Gym",
+      amount: 30,
+      type: "EXPENSE",
+      frequency: "MONTHLY",
+      nextDueDate: new Date(`${localToday()}T00:00:00Z`),
+    });
+    const asked = { transactionIds: [txn.id], bills: [{ id: bill.id, dueDate: localToday() }] };
+    expect((await me.api.chat.panelState(asked))[bill.id]).toBeUndefined();
+    expect((await me.api.chat.panelState(asked))[txn.id]).toBe("Saved as Groceries.");
+    await me.api.recurringItems.markPaid({ id: bill.id });
+    expect((await me.api.chat.panelState(asked))[bill.id]).toMatch(/Already handled\. Next due/);
+    // Someone else's ids tell them nothing about the rows.
+    expect((await stranger.api.chat.panelState(asked))[txn.id]).toBe("No longer in your transactions.");
   });
 });

@@ -4,13 +4,30 @@
 
 import { useState } from "react";
 import { trpc } from "@/lib/trpc/client";
-import type { ChatSurfaceRecord } from "@/lib/a2ui/catalog";
+import { componentData, type ChatSurfaceRecord } from "@/lib/a2ui/catalog";
 import { RowsContext, type RowState } from "./catalog";
 import { ChatSurface, type SurfaceAction } from "./chat-surface";
+
+/** The rows a saved list panel was drawn with. */
+function rowsOf(record: ChatSurfaceRecord) {
+  const value = record.messages.map((m) => (m.updateDataModel as { value?: unknown } | undefined)?.value).find(Boolean);
+  const bills = record.component === "BillsDue" ? componentData.BillsDue.safeParse(value) : null;
+  const fix = record.component === "FixCategories" ? componentData.FixCategories.safeParse(value) : null;
+  return {
+    transactionIds: fix?.success ? fix.data.rows.map((r) => r.id) : [],
+    bills: bills?.success ? bills.data.rows.map((r) => ({ id: r.id, dueDate: r.dueDate })) : [],
+  };
+}
 
 export function ListPanel({ record }: { record: ChatSurfaceRecord }) {
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const utils = trpc.useUtils();
+  // A saved panel can be opened long after its rows were dealt with.
+  const handled = trpc.chat.panelState.useQuery(rowsOf(record), { staleTime: 0, refetchOnMount: "always" });
+  const states: Record<string, RowState> = {
+    ...Object.fromEntries(Object.entries(handled.data ?? {}).map(([id, done]) => [id, { pending: false, done }])),
+    ...rows,
+  };
   const setCategory = trpc.statementTransactions.updateCategory.useMutation();
   const markPaid = trpc.recurringItems.markPaid.useMutation();
 
@@ -54,7 +71,7 @@ export function ListPanel({ record }: { record: ChatSurfaceRecord }) {
   };
 
   return (
-    <RowsContext.Provider value={rows}>
+    <RowsContext.Provider value={states}>
       <ChatSurface record={record} onAction={onAction} />
     </RowsContext.Provider>
   );

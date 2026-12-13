@@ -31,6 +31,7 @@ import { chatRateLimiter } from "@/server/middleware/rateLimit";
 import { ownPfCategories } from "@/server/services/pf-categories.service";
 import { resolveProvider } from "@/server/services/ai-status";
 import {
+  asksToPlan,
   buildView,
   CHAT_VIEWS,
   spendingFromReport,
@@ -323,6 +324,10 @@ const VIEW_PROMPTS: Record<ChatView, { ask: string; reply: string }> = {
   bills: { ask: "Bills due", reply: "Here's what's coming up." },
 };
 
+// Told to the model once a panel is up, so its reply doesn't repeat it.
+const PANEL_SHOWN =
+  "A panel on screen already shows these figures. Reply with ONE short plain sentence. No lists, headings or Markdown.";
+
 /** A panel is an extra: if it can't be built, the text reply still goes out. */
 const safely = (p: Promise<BuiltView | null>) => p.catch(() => null);
 
@@ -342,6 +347,8 @@ async function runAgentLoop(params: {
   // Actions the user already approved earlier in this request (resume) —
   // never propose them again.
   alreadyDone?: string[];
+  /** What the user just typed; absent when a turn resumes. */
+  userMessage?: string;
 }): Promise<void> {
   const { conversationId, userOrgId, userId, runModel, nonce, toolMode, sendEvent, close } = params;
   const msgs = [...params.chatMsgs];
@@ -434,7 +441,7 @@ async function runAgentLoop(params: {
         // The model gets the figures in words, not the panel's messages.
         roundResults.push(
           built
-            ? { tool: call.tool, success: true, data: `The panel is on screen. ${built.summary}` }
+            ? { tool: call.tool, success: true, data: `${built.summary} ${PANEL_SHOWN}` }
             : { tool: call.tool, success: false, error: result?.error ?? "Panels are turned off." }
         );
         continue;
@@ -442,7 +449,10 @@ async function runAgentLoop(params: {
       if (isReadOnlyCall(call)) {
         const result = await executeToolCall(db, userOrgId, userId, call);
         if (A2UI_ON && result.success) {
-          if (call.tool === "list_budgets") addPanel(await safely(buildView(db, userOrgId, userId, "budget")));
+          // Only a plan has a budget panel; category limits alone would be contradicted by it.
+          if (call.tool === "list_budgets" && (result.data as { plan?: unknown }).plan) {
+            addPanel(await safely(buildView(db, userOrgId, userId, "budget")));
+          }
           if (call.tool === "get_spending_report") addPanel(await safely(spendingFromReport(db, userOrgId, result)));
           if (call.tool === "list_recurring" && call.args.type !== "INCOME") {
             addPanel(await safely(buildView(db, userOrgId, userId, "bills")));
@@ -467,6 +477,7 @@ async function runAgentLoop(params: {
       if (!toolResults[i].success) toolResults.splice(i, 1);
     }
     toolResults.push(...roundResults);
+    const shown = [...panels.keys()].some((name) => name !== "Notice");
 
     // Writes wait for the user; the turn resumes after they answer.
     if (proposals.length > 0) break;
@@ -476,8 +487,15 @@ async function runAgentLoop(params: {
     msgs.push({
       // A native call is answered by a tool message; a text call by the user.
       role: toolMode === "native" ? "tool" : "user",
-      content: formatToolResultsForModel(roundResults, nonce, toolMode),
+      content: `${formatToolResultsForModel(roundResults, nonce, toolMode)}${shown ? `\n${PANEL_SHOWN}` : ""}`,
     });
+  }
+
+  // A small model often asks for the figures in words instead of opening the planner.
+  const planning = A2UI_ON && proposals.length === 0 && asksToPlan(params.userMessage ?? "");
+  if (planning) {
+    addPanel(await safely(buildView(db, userOrgId, userId, "plan")));
+    if (panels.has("PlanBuilder")) text = VIEW_PROMPTS.plan.reply;
   }
 
   // Only the app may say something was done.
@@ -698,6 +716,7 @@ export async function POST(req: NextRequest) {
           sendEvent,
           close: () => controller.close(),
           alreadyDone,
+          userMessage: resume ? undefined : message,
         });
         return;
       } catch (err) {

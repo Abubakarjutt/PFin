@@ -12,6 +12,12 @@ export type ChatView = (typeof CHAT_VIEWS)[number];
 
 export const isChatView = (v: unknown): v is ChatView => (CHAT_VIEWS as readonly unknown[]).includes(v);
 
+/** A request to make or change the month's plan, which the plan panel answers. */
+export const asksToPlan = (message: string) =>
+  /\b(plan|draft|make|create|set ?up|build|redo|change)\s+(me\s+)?((a|an|my|the|this|next)\s+)?(new\s+)?(monthly\s+)?(budget|month|spending plan)\b/i.test(
+    message
+  );
+
 export interface BuiltView {
   surface: ChatSurfaceRecord;
   summary: string;
@@ -27,14 +33,19 @@ async function currencyOf(db: PrismaClient, organisationId: string) {
 async function budgetView(db: PrismaClient, organisationId: string): Promise<BuiltView> {
   const active = await activeTracking(db, organisationId);
   if (!active) {
+    const limits = await db.budget.count({ where: { organisationId, isArchived: false } });
     return {
       surface: makeSurface("Notice", {
-        title: "No budget plan yet",
-        body: "Plan this month on the Budgets page and it will show here.",
+        title: "No monthly plan yet",
+        body: limits
+          ? "You have category limits, but no plan for the month. Make one on the Budgets page and it will show here."
+          : "Plan this month on the Budgets page and it will show here.",
         href: "/budgets",
         linkLabel: "Open Budgets",
       }),
-      summary: "There is no active budget plan yet.",
+      summary: limits
+        ? "There is no monthly budget plan yet, only category limits."
+        : "There is no active budget plan yet.",
     };
   }
   const t = active.tracking;

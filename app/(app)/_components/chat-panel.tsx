@@ -79,6 +79,7 @@ import { ChatSurface } from "./a2ui/chat-surface";
 import { PanelBusy } from "./a2ui/catalog";
 import { PlanPanel } from "./a2ui/plan-panel";
 import { ListPanel } from "./a2ui/list-panel";
+import { plainText } from "@/lib/chat-text";
 
 const fmtDate = (s: unknown) =>
   s
@@ -1213,7 +1214,7 @@ function MessageBubble({
               className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${isUser ? "bg-primary text-primary-foreground rounded-tr-sm" : "bg-muted rounded-tl-sm"}`}
             >
               <p className="whitespace-pre-wrap">
-                {isUser ? message.content : stripToolCalls(message.content)}
+                {isUser ? message.content : plainText(stripToolCalls(message.content))}
               </p>
             </div>
           )}
@@ -1407,7 +1408,7 @@ export function ChatPanel() {
               case "token":
                 setIsThinking(false);
                 finalContent += data.content as string;
-                setStreamingContent(stripToolCalls(finalContent));
+                setStreamingContent(plainText(stripToolCalls(finalContent)));
                 break;
               case "tool_result":
                 finalToolResults = [...finalToolResults, data as unknown as ToolResult];

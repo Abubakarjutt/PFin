@@ -146,7 +146,7 @@ export function buildSystemPrompt(
 
   const prompt = `You are a personal finance assistant for "${orgContext.orgName}". Currency: ${orgContext.currency}. Today's date: ${today}.
 Personal finance — the user's own categories (from their budgets; prefer these when one fits, so the budget counts the transaction): ${orgContext.pfCategories?.length ? orgContext.pfCategories.join(", ") : "none"}. Active savings goals: ${orgContext.goals?.length ? orgContext.goals.join(", ") : "none"}.
-${orgContext.snapshot ? `\n${orgContext.snapshot}\nAnswer questions about this month directly from the snapshot, quoting the actual numbers (amounts, % used, what is over or close to its limit). When asked how budgets are going, list EVERY budget with its spent / limit and its status, e.g. "Groceries: 146.50 of 200 (73%) — on track". Never answer with only a general remark.\n` : ""}${APP_UI_GUIDE}
+${orgContext.snapshot ? `\n${orgContext.snapshot}\nAnswer questions about this month directly from the snapshot, quoting the actual numbers (amounts, % used, what is over or close to its limit). When asked how budgets are going and no panel is on screen, list EVERY budget with its spent / limit and its status, e.g. "Groceries: 146.50 of 200 (73%) — on track". Never answer with only a general remark.\n` : ""}${APP_UI_GUIDE}
 ${toolDefs}${
     actionCatalog
       ? `
