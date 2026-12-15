@@ -76,6 +76,32 @@ describe("describeSchema / coerceInput", () => {
     expect(out.lines[0].when).toBeInstanceOf(Date);
     expect(schema.safeParse(out).success).toBe(true);
   });
+
+  describe("words the chat tools use for money direction", () => {
+    const txn = z.object({ merchantName: z.string(), type: z.enum(["DEBIT", "CREDIT"]) });
+    const parse = (input: unknown) => txn.safeParse(coerceInput(txn, input));
+
+    it("maps EXPENSE/INCOME onto DEBIT/CREDIT, in any case", () => {
+      expect(parse({ merchantName: "Shell", type: "EXPENSE" })).toMatchObject({ success: true, data: { type: "DEBIT" } });
+      expect(parse({ merchantName: "Acme", type: "income" })).toMatchObject({ success: true, data: { type: "CREDIT" } });
+      expect(parse({ merchantName: "Shell", type: "debit" })).toMatchObject({ success: true, data: { type: "DEBIT" } });
+    });
+
+    it("maps DEBIT/CREDIT onto EXPENSE/INCOME where the schema uses those", () => {
+      const rec = z.object({ type: z.enum(["INCOME", "EXPENSE"]) });
+      expect(rec.parse(coerceInput(rec, { type: "DEBIT" }))).toEqual({ type: "EXPENSE" });
+    });
+
+    it("leaves a value it cannot place alone, so validation still rejects it", () => {
+      expect(parse({ merchantName: "Shell", type: "REFUND" }).success).toBe(false);
+    });
+
+    it("fills merchantName from merchant/payee/name when the model used those", () => {
+      expect(parse({ merchant: "Shell", type: "DEBIT" })).toMatchObject({ success: true, data: { merchantName: "Shell" } });
+      expect(parse({ payee: "Shell", type: "DEBIT" })).toMatchObject({ success: true, data: { merchantName: "Shell" } });
+      expect(parse({ merchantName: "Real", merchant: "Other", type: "DEBIT" })).toMatchObject({ data: { merchantName: "Real" } });
+    });
+  });
 });
 
 describe("runAppAction", () => {

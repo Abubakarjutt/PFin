@@ -123,6 +123,31 @@ export function describeSchema(schema: ZodTypeAny | undefined, depth = 0): strin
   }
 }
 
+// The chat tools say EXPENSE/INCOME; the transaction routers say DEBIT/CREDIT.
+// A small model calling an app action directly mixes the two, so accept either.
+const ENUM_SYNONYMS: Record<string, string[]> = {
+  DEBIT: ["EXPENSE", "SPEND", "SPENT", "OUT"],
+  CREDIT: ["INCOME", "RECEIVED", "IN"],
+  EXPENSE: ["DEBIT"],
+  INCOME: ["CREDIT"],
+};
+
+function coerceEnum(values: string[], value: unknown): unknown {
+  if (typeof value !== "string" || values.includes(value)) return value;
+  const given = value.trim().toUpperCase();
+  const exact = values.find((v) => v.toUpperCase() === given);
+  if (exact) return exact;
+  return values.find((v) => ENUM_SYNONYMS[v]?.includes(given)) ?? value;
+}
+
+// Field names a model tends to use for a name the router calls something else.
+// Only fills a field the model left out; never overrides one it set.
+const FIELD_ALIASES: [alias: string, key: string][] = [
+  ["merchant", "merchantName"],
+  ["payee", "merchantName"],
+  ["name", "merchantName"],
+];
+
 /**
  * The model speaks JSON, so dates arrive as strings. Server-side callers skip
  * superjson, so coerce strings to Dates wherever the schema expects a z.date().
@@ -139,6 +164,8 @@ export function coerceInput(schema: ZodTypeAny | undefined, value: unknown): unk
       return coerceInput(def.schema as ZodTypeAny, value);
     case "ZodDate":
       return typeof value === "string" || typeof value === "number" ? new Date(value) : value;
+    case "ZodEnum":
+      return coerceEnum(def.values as string[], value);
     case "ZodArray":
       return Array.isArray(value)
         ? value.map((v) => coerceInput(def.type as ZodTypeAny, v))
@@ -147,6 +174,9 @@ export function coerceInput(schema: ZodTypeAny | undefined, value: unknown): unk
       if (typeof value !== "object") return value;
       const shape = (schema as z.AnyZodObject).shape as Record<string, ZodTypeAny>;
       const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+      for (const [alias, key] of FIELD_ALIASES) {
+        if (key in shape && out[key] === undefined && out[alias] !== undefined) out[key] = out[alias];
+      }
       for (const [k, v] of Object.entries(shape)) out[k] = coerceInput(v, out[k]);
       return out;
     }
