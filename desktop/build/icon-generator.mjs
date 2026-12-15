@@ -1,29 +1,27 @@
 // Trivio — cross-platform app icon generator (no external image deps).
 //
-// Renders a single 1024x1024 RGBA master, then derives every target from it:
+// The artwork is desktop/build/icon.svg: the sidebar mark (ledger rules and a
+// clock, components/trivio-mark.tsx) in sage on a dark squircle. Its 1024px
+// render is committed, so the build needs no SVG renderer. After editing the SVG, re-render it with:
 //
-//    desktop/build/icon-1024.png   the source of truth (always written)
+//    rsvg-convert -w 1024 -h 1024 desktop/build/icon.svg -o desktop/build/icon-1024.png
+//
+// From that PNG this script derives:
+//
 //    desktop/build/icon.ico        Windows multi-resolution icon (pure JS, cross-OS)
 //    desktop/build/icon.icns       macOS iconset (macOS only, via sips/iconutil)
-//
-// The Windows .ico is produced in pure JavaScript so the build never depends on a
-// native image tool (sharp/sips): it runs identically on mac, Windows, and Linux
-// CI. Small sizes are classic 32-bit DIB (max compatibility); the 256px frame is
-// PNG-in-ICO (Windows Vista+) for a crisp large icon without a 256x256 DIB.
-//
-// Identity: a ledger-green rounded tile with a cream "T" over a sage ledger rule.
 
-import { writeFileSync, mkdtempSync, rmSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 
 const buildDir = join(dirname(fileURLToPath(import.meta.url)));
 const outIcns = join(buildDir, "icon.icns");
 const outIco = join(buildDir, "icon.ico");
-const outMasterPng = join(buildDir, "icon-1024.png");
+const masterPath = join(buildDir, "icon-1024.png");
 const MASTER = 1024;
 
 // ── PNG encoder ──────────────────────────────────────────────────────────────
@@ -68,6 +66,38 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
+// Decodes the committed master: 8-bit RGBA, non-interlaced (what rsvg writes).
+function decodePng(file) {
+  const idat = [];
+  for (let o = 8; o < file.length; o += file.readUInt32BE(o) + 12) {
+    const type = file.toString("ascii", o + 4, o + 8);
+    const data = file.subarray(o + 8, o + 8 + file.readUInt32BE(o));
+    if (type === "IHDR") {
+      const ok =
+        data.readUInt32BE(0) === MASTER && data.readUInt32BE(4) === MASTER &&
+        data[8] === 8 && data[9] === 6 && data[12] === 0;
+      if (!ok) throw new Error(`${masterPath} must be ${MASTER}px 8-bit RGBA, non-interlaced`);
+    }
+    if (type === "IDAT") idat.push(data);
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = MASTER * 4;
+  const out = new Uint8Array(stride * MASTER);
+  for (let y = 0; y < MASTER; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const i = y * stride + x;
+      const a = x >= 4 ? out[i - 4] : 0;
+      const b = y ? out[i - stride] : 0;
+      const c = x >= 4 && y ? out[i - stride - 4] : 0;
+      const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      out[i] = raw[y * (stride + 1) + 1 + x] + [0, a, b, (a + b) >> 1, paeth][filter];
+    }
+  }
+  return out;
+}
+
 // ── Downscaling (pure-JS area-average) ───────────────────────────────────────
 
 // Box-filter downscale of a square RGBA image. srcSize x srcSize -> dstSize x
@@ -91,18 +121,19 @@ function downscale(master, srcSize, dstSize) {
         const row = y * srcSize * stride;
         for (let x = x0; x < x1; x++) {
           const i = row + x * stride;
-          r += master[i];
-          g += master[i + 1];
-          b += master[i + 2];
-          a += master[i + 3];
+          const alpha = master[i + 3];
+          r += master[i] * alpha;
+          g += master[i + 1] * alpha;
+          b += master[i + 2] * alpha;
+          a += alpha;
           n++;
         }
       }
       const o = (dy * dstSize + dx) * stride;
       if (n > 0) {
-        out[o] = Math.round(r / n);
-        out[o + 1] = Math.round(g / n);
-        out[o + 2] = Math.round(b / n);
+        out[o] = a ? Math.round(r / a) : 0;
+        out[o + 1] = a ? Math.round(g / a) : 0;
+        out[o + 2] = a ? Math.round(b / a) : 0;
         out[o + 3] = Math.round(a / n);
       }
     }
@@ -112,51 +143,13 @@ function downscale(master, srcSize, dstSize) {
 
 // ── Windows .ico encoder ─────────────────────────────────────────────────────
 
-// 32bpp bottom-up DIB (BGRA, opaque AND mask = all zero). The classic, most
-// compatible .ico payload (works on every Windows since XP).
-function encodeBmp32(rgba, size) {
-  const rowBytes = size * 4;
-  const biSize = 40;
-  const pixelData = Buffer.alloc(rowBytes * size);
-  // DIB rows are bottom-up; ours are top-down, so copy reversed.
-  for (let y = 0; y < size; y++) {
-    const srcRow = rgba.buffer.byteOffset + y * rowBytes;
-    const dstRow = (size - 1 - y) * rowBytes;
-    Buffer.from(rgba.buffer, srcRow, rowBytes).copy(pixelData, dstRow);
-  }
-  // Prepend a zero AND mask (1bpp, row-padded to 4 bytes) so transparency is
-  // honoured by every icon renderer.
-  const andMaskRow = Math.ceil(size / 8) + ((4 - (Math.ceil(size / 8) % 4)) % 4);
-  const andMask = Buffer.alloc(andMaskRow * size, 0);
-
-  const header = Buffer.alloc(14 + biSize + pixelData.length + andMask.length);
-  header.writeUInt16LE(0, 0); // type
-  header.writeUInt16LE(1, 2); // count
-  header.writeUInt16LE(size, 4); // width
-  header.writeUInt16LE(size, 6); // height
-  header.writeUInt8(1, 12); // bit count (used by some readers)
-  header.writeUInt16LE(1, 14); // planes
-  header.writeUInt32LE(32, 16); // bit count
-  header.writeUInt32LE(0, 20); // compression
-  header.writeUInt32LE(pixelData.length, 24); // image size
-  header.writeUInt32LE(0, 28); // x ppm
-  header.writeUInt32LE(0, 32); // y ppm
-  header.writeUInt32LE(0, 36); // clr used
-  header.writeUInt32LE(0, 40); // clr important
-  pixelData.copy(header, 14 + biSize);
-  andMask.copy(header, 14 + biSize + pixelData.length);
-  return header;
-}
-
-// Build a multi-resolution .ico from the 1024 master. Small frames are 32-bit
-// DIB; the 256px frame is a PNG (Vista+) for a crisp large icon.
+// Build a multi-resolution .ico from the 1024 master. Every frame is PNG-in-ICO
+// (Windows Vista+).
 function encodeIco(master) {
   const frames = [];
-  // Small frames as BMP (DIB); the large 256px frame as PNG.
-  for (const s of [16, 32, 48, 64, 128]) {
-    frames.push({ size: s, data: encodeBmp32(downscale(master, MASTER, s), s) });
+  for (const s of [16, 32, 48, 64, 128, 256]) {
+    frames.push({ size: s, data: encodePng(s, s, downscale(master, MASTER, s)) });
   }
-  frames.push({ size: 256, data: encodePng(256, 256, downscale(master, MASTER, 256)) });
 
   const count = frames.length;
   // Layout (per the .ico spec): a 6-byte ICONDIR, then N contiguous 16-byte
@@ -187,109 +180,16 @@ function encodeIco(master) {
   return Buffer.concat([header, ...entries, ...payloads]);
 }
 
-// ── Image synthesis (the brand master) ───────────────────────────────────────
-
-function distToSeg(px, py, ax, ay, bx, by) {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const l2 = abx * abx + aby * aby || 1e-6;
-  let t = ((px - ax) * abx + (py - ay) * aby) / l2;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
-}
-
-function makeMaster(size) {
-  // Trivio PF mark: a cream "T" over a thin sage ledger rule, on a ledger-green tile.
-  const rgba = new Uint8Array(size * size * 4);
-  const top = { r: 0x27, g: 0x7d, b: 0x56 };
-  const bot = { r: 0x0f, g: 0x45, b: 0x2d };
-  const cream = { r: 0xf4, g: 0xf3, b: 0xef };
-  const sage = { r: 0x93, g: 0xc4, b: 0xae };
-
-  const pad = size * 0.09;
-  const inX0 = pad;
-  const inY0 = pad;
-  const inX1 = size - pad;
-  const inY1 = size - pad;
-  const rc = size * 0.2237;
-  const cX0 = inX0 + rc;
-  const cX1 = inX1 - rc;
-  const cY0 = inY0 + rc;
-  const cY1 = inY1 - rc;
-
-  function inside(px, py) {
-    const clx = Math.min(Math.max(px, cX0), cX1);
-    const cly = Math.min(Math.max(py, cY0), cY1);
-    const inRect = px >= inX0 && px <= inX1 && py >= inY0 && py <= inY1;
-    return inRect && Math.hypot(px - clx, py - cly) <= rc + 0.5;
-  }
-
-  const s = (v) => v * size;
-  const tBar = [s(0.29), s(0.35), s(0.71), s(0.35)];
-  const tStem = [s(0.5), s(0.35), s(0.5), s(0.66)];
-  const rule = [s(0.3), s(0.76), s(0.7), s(0.76)];
-  const tHalf = s(0.055);
-  const ruleHalf = s(0.013);
-  const aa = Math.max(1, size / 512);
-
-  // 0..1 coverage of a rounded segment with a soft edge.
-  const cover = (px, py, seg, half) =>
-    Math.min(1, Math.max(0, (half - distToSeg(px, py, ...seg)) / aa + 0.5));
-
-  for (let y = 0; y < size; y++) {
-    const t = y / size;
-    for (let x = 0; x < size; x++) {
-      const idx = (y * size + x) * 4;
-      if (!inside(x + 0.5, y + 0.5)) {
-        rgba[idx + 3] = 0;
-        continue;
-      }
-      const px = x + 0.5;
-      const py = y + 0.5;
-
-      let r = top.r + (bot.r - top.r) * t;
-      let g = top.g + (bot.g - top.g) * t;
-      let b = top.b + (bot.b - top.b) * t;
-
-      const gx = (x - size * 0.5) / size;
-      const gy = (y - size * 0.4) / size;
-      const glow = Math.max(0, 1 - (gx * gx + gy * gy) * 9) * 0.18;
-      r += (255 - r) * glow;
-      g += (255 - g) * glow;
-      b += (255 - b) * glow;
-
-      const cs = Math.max(cover(px, py, rule, ruleHalf));
-      r += (sage.r - r) * cs;
-      g += (sage.g - g) * cs;
-      b += (sage.b - b) * cs;
-
-      const ct = Math.max(cover(px, py, tBar, tHalf), cover(px, py, tStem, tHalf));
-      r += (cream.r - r) * ct;
-      g += (cream.g - g) * ct;
-      b += (cream.b - b) * ct;
-
-      rgba[idx] = r;
-      rgba[idx + 1] = g;
-      rgba[idx + 2] = b;
-      rgba[idx + 3] = 255;
-    }
-  }
-  return rgba;
-}
-
 // ── Build ────────────────────────────────────────────────────────────────────
 
 function main() {
-  const master = makeMaster(MASTER);
-  const png = encodePng(MASTER, MASTER, master);
-
-  // 1. The master PNG is the cross-platform source of truth.
-  writeFileSync(outMasterPng, png);
-  console.log(`✓ wrote ${outMasterPng}`);
+  // 1. Read the committed render of icon.svg.
+  const png = readFileSync(masterPath);
+  const master = decodePng(png);
 
   // 2. Windows .ico — pure JS, so it works on mac/Windows/Linux CI.
   writeFileSync(outIco, encodeIco(master));
-  console.log(`✓ wrote ${outIco} (16/32/48/64/128 DIB + 256 PNG)`);
+  console.log(`✓ wrote ${outIco} (16/32/48/64/128/256)`);
 
   // 3. macOS .icns — only when the sips/iconutil tools exist (a macOS host).
   if (process.platform === "darwin") {
