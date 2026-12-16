@@ -156,7 +156,7 @@ export default function BudgetPage() {
               </div>
             )}
 
-            <PlanView plan={data.active} tracking={data.tracking} tree={data.tree} currency={currency} />
+            <PlanView plan={data.active} tracking={data.tracking} tree={data.tree} onEdit={() => editPlan.mutate()} currency={currency} />
             <ReviewPanel
               initial={data.review}
               currency={currency}
@@ -169,7 +169,7 @@ export default function BudgetPage() {
           <div className="rounded-2xl bg-card p-5 md:p-8" style={{ boxShadow: CARD_SHADOW }}>
             <h2 className="font-serif text-2xl">Plan your month</h2>
             <p className="text-muted-foreground mb-5 mt-1 max-w-xl text-sm">
-              Give every unit of income a job before the month starts. Split it into buckets by percentage, then into categories, and every purchase is tracked against its category and its bucket. Start from 70% living, 10% growing your income, 10% investing, 5% giving and 5% learning. Investing and giving are set aside on payday. Every bucket, category and percentage is yours to change before you start.
+              Give every unit of income a job before the month starts. Split it into main categories by percentage, then into subcategories, and every purchase is tracked against its category and its bucket. Start from 70% living, 10% growing your income, 10% investing, 5% giving and 5% learning. Investing and giving are set aside on payday. Every main category, subcategory and percentage is yours to change before you start.
             </p>
             <form
               className="flex flex-wrap items-end gap-3"
@@ -199,7 +199,7 @@ export default function BudgetPage() {
             <details className="mt-4 border-t pt-4 text-sm">
               <summary className="text-muted-foreground cursor-pointer">Draft a simple category plan from your words instead</summary>
               <p className="text-muted-foreground mb-3 mt-2 max-w-xl text-xs">
-                The AI proposes one limit per category from your past spending. It isn&apos;t split into buckets. After the plan starts, the chat can still adjust individual categories.
+                The AI proposes one limit per category from your past spending. It isn&apos;t split into main categories. After the plan starts, the chat can still adjust individual categories.
               </p>
               <PlanPrompt
                 compact

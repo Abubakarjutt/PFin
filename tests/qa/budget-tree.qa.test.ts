@@ -324,6 +324,25 @@ describe("the chat adjusts categories, and only that", () => {
     expect(d.lines.find((l) => l.category === "Groceries")!.limit).toBe(900);
   });
 
+  it("renames and creates categories through the chat, with tracking following", async () => {
+    const { me, call } = await live();
+    const rn = await call("rename_budget_group", { name: "Food & Dining", newName: "Eating" });
+    expect(rn.success).toBe(true);
+    expect((rn.data as { summary: string }).summary).toBe("Food & Dining renamed to Eating");
+    const add = await call("add_budget_group", { name: "Pets", parent: "Living", category: "Pet Care", percent: 4, takeFrom: "Everyday extras" });
+    expect(add.success).toBe(true);
+    await spend(me, "Vet", 150, "Pet Care");
+    const living = (await me.api.budgetPlans.current()).tree!.buckets[0];
+    expect(living.children.map((c) => c.name)).toContain("Eating");
+    const pets = living.children.find((c) => c.name === "Pets")!;
+    expect([pets.amount, pets.spent, pets.lines[0].category]).toEqual([280, 150, "Pet Care"]);
+    const main = await call("add_budget_group", { name: "Fun", category: "Entertainment", percent: 5, takeFrom: "Growth" });
+    expect(main.success).toBe(true);
+    const tree = (await me.api.budgetPlans.current()).tree!;
+    expect(tree.buckets.map((b) => b.name)).toContain("Fun");
+    expect(tree.buckets.find((b) => b.name === "Growth")!.percent).toBe(5);
+  });
+
   it("a flat plan or no plan gets a clear refusal", async () => {
     const me = await newUser();
     const call = (args: Record<string, unknown>) => executeToolCall(db, me.orgId, me.userId, { tool: "set_budget_share", args });
@@ -331,7 +350,7 @@ describe("the chat adjusts categories, and only that", () => {
     const blank = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
     await me.api.budgetPlans.saveDraft({ id: blank.id, expectedIncome: 1000, savingsTarget: 0, lines: [{ category: "Groceries", limit: 300, tier: "ESSENTIAL" }] });
     await me.api.budgetPlans.activate({ id: blank.id });
-    expect((await call({ name: "Groceries", percent: 5 })).error).toMatch(/isn't split into buckets/);
+    expect((await call({ name: "Groceries", percent: 5 })).error).toMatch(/isn't split into main categories/);
   });
 
   it("the AI cannot draft a new plan over a split one", async () => {

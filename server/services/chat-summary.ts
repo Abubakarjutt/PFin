@@ -62,6 +62,8 @@ export function buildToolSummary(toolResults: ToolResult[]): string {
         case "set_budget_share":
         case "add_budget_line":
         case "remove_budget_line":
+        case "rename_budget_group":
+        case "add_budget_group":
           return `✓ ${d?.summary}`;
         case "extract_document":
           return `✓ Document queued for extraction — check Attachments for results`;

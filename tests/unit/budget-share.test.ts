@@ -101,4 +101,25 @@ describe("adding and removing tracked categories", () => {
     expect(() => run({ kind: "remove", category: "Charity & Donations" })).toThrow(/nothing tracked|nothing to track|no categories/);
     expect(() => run({ kind: "remove", category: "Living" })).toThrow(/tracked categor/);
   });
+
+  it("renames a main category or subcategory, and refuses a clash", () => {
+    const r = run({ kind: "rename", name: "Living", newName: "Essentials" });
+    expect(r.groups.find((g) => g.name === "Essentials")).toBeTruthy();
+    expect(r.changes[0]).toMatchObject({ name: "Essentials", renamedFrom: "Living" });
+    expect(() => run({ kind: "rename", name: "Living", newName: "growth" })).toThrow(/Growth|twice|already/i);
+    expect(() => run({ kind: "rename", name: "Groceries", newName: "Food" })).toThrow(/Couldn't find/); // tracked categories keep their transaction name
+  });
+
+  it("creates a subcategory or a main category with its first tracked category", () => {
+    const sub = run({ kind: "addGroup", name: "Pets", parent: "Living", category: "Pet Care", percent: 4, takeFrom: "Everyday extras" });
+    const pets = sub.groups.find((g) => g.name === "Pets")!;
+    expect(pets.percent).toBe(4);
+    expect(sub.groups.find((g) => g.name === "Everyday extras")!.percent).toBe(6);
+    expect(sub.lines.find((l) => l.category === "Pet Care")!.limit).toBe(2800); // 4% of Living (70,000)
+    const main = run({ kind: "addGroup", name: "Fun", category: "Entertainment", percent: 5, takeFrom: "Growth" });
+    expect(main.groups.find((g) => g.name === "Fun")!.parentKey).toBeNull();
+    expect(() => run({ kind: "addGroup", name: "Fun", category: "Groceries", percent: 5, takeFrom: "Growth" })).toThrow(/already in your plan/);
+    expect(() => run({ kind: "addGroup", name: "Deep", parent: "Housing", category: "X Thing", percent: 5 })).toThrow(/subcategory/);
+    expect(() => run({ kind: "addGroup", name: "Fun", category: "Entertainment", percent: 5 })).toThrow(/add up to 105%/);
+  });
 });

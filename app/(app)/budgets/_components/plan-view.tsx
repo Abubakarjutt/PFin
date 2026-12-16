@@ -78,12 +78,15 @@ export function PlanView({
   plan,
   tracking,
   tree,
+  onEdit,
   currency,
 }: {
   plan: Plan;
   tracking: Tracking;
   /** Present for a multi-level plan: spending rolled up through buckets and categories. */
   tree?: Tree | null;
+  /** Opens the plan for editing: rename, add or remove categories. */
+  onEdit?: () => void;
   currency: string;
 }) {
   const fmt = (n: number) => formatCurrency(n, currency);
@@ -143,7 +146,7 @@ export function PlanView({
         />
       </div>
 
-      {tree && <TreeView tree={tree} pace={pace} income={plan.expectedIncome} currency={currency} />}
+      {tree && <TreeView onEdit={onEdit} tree={tree} pace={pace} income={plan.expectedIncome} currency={currency} />}
 
       {!tree && (
       <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>

@@ -21,7 +21,10 @@ export class ShareError extends Error {}
 export type ShareOp =
   | { kind: "set"; name: string; percent?: number; amount?: number; takeFrom?: string }
   | { kind: "add"; category: string; group: string; percent?: number; amount?: number; takeFrom?: string }
-  | { kind: "remove"; category: string };
+  | { kind: "remove"; category: string }
+  | { kind: "rename"; name: string; newName: string }
+  /** A new main category (no parent) or subcategory, holding its first tracked category. */
+  | { kind: "addGroup"; name: string; parent?: string; category: string; percent: number; takeFrom?: string };
 
 export interface TreeParts {
   income: number;
@@ -32,6 +35,7 @@ export interface TreeParts {
 export interface ShareChange {
   name: string;
   level: "bucket" | "category" | "line";
+  renamedFrom?: string;
   before: { percent: number | null; amount: number } | null;
   after: { percent: number | null; amount: number } | null;
 }
@@ -109,13 +113,15 @@ export function applyShareOp(input: TreeParts, op: ShareOp): TreeParts & { chang
   };
   const before = snapshot(parts);
   const touched: { node: Node; was: ShareChange["before"] }[] = [];
+  let renamedFrom: string | undefined;
+  let added: { node: Node } | undefined;
   const touch = (node: Node) => touched.push({ node, was: before.of(node) });
 
   if (op.kind === "set") {
     const node = find(parts, op.name);
     const share = shareFrom(op);
     if (node.type === "group") {
-      if (share.percent === null) throw new ShareError(`"${node.g.name}" is a ${node.g.parentKey ? "category" : "bucket"}, so it is set by percentage. Give a percent.`);
+      if (share.percent === null) throw new ShareError(`"${node.g.name}" is a ${node.g.parentKey ? "subcategory" : "main category"}, so it is set by percentage. Give a percent.`);
       touch(node);
       const delta = share.percent - node.g.percent;
       node.g.percent = share.percent;
@@ -157,6 +163,37 @@ export function applyShareOp(input: TreeParts, op: ShareOp): TreeParts & { chang
       touched.push({ node: sib, was: before.of(sib) });
     }
     touched.unshift({ node, was: null });
+  } else if (op.kind === "rename") {
+    const node = find(parts, op.name, "group");
+    const next = op.newName.trim();
+    if (!next || next.length > 60) throw new ShareError("The new name must be 1 to 60 characters.");
+    touch(node);
+    const oldName = nameOf(node);
+    (node as Extract<Node, { type: "group" }>).g.name = next;
+    renamedFrom = oldName;
+  } else if (op.kind === "addGroup") {
+    const name = op.name.trim();
+    if (!name || name.length > 60) throw new ShareError("The new category's name must be 1 to 60 characters.");
+    if (!(Number.isFinite(op.percent) && op.percent > 0 && op.percent <= 100)) throw new ShareError("A new category needs a percent between 0 and 100.");
+    if (!op.category.trim()) throw new ShareError("A new category needs a first tracked category to hold, so it isn't empty.");
+    const dupe = parts.lines.find((l) => key(l.category) === key(op.category));
+    if (dupe) throw new ShareError(`"${dupe.category}" is already in your plan. Change its share instead.`);
+    let parentKey: string | null = null;
+    if (op.parent) {
+      const parent = find(parts, op.parent, "group") as Extract<Node, { type: "group" }>;
+      if (parent.g.parentKey) throw new ShareError(`"${parent.g.name}" is a subcategory. A new category can only go inside a main category (or be a main category itself).`);
+      parentKey = parent.g.key;
+    }
+    const group: TreeGroupInput = { key: `new-${parts.groups.length}`, parentKey, name, percent: op.percent, payFirst: false };
+    parts.groups.push(group);
+    parts.lines.push({ category: op.category.trim(), groupKey: group.key, percent: 100, limit: 0, tier: "FLEXIBLE" });
+    const node: Node = { type: "group", g: group };
+    if (op.takeFrom) {
+      const sib = takeFromSibling(parts, node, op.takeFrom, op.percent);
+      touched.push({ node: sib, was: before.of(sib) });
+    }
+    touched.unshift({ node, was: null });
+    added = { node: { type: "line", l: parts.lines[parts.lines.length - 1] } as Node };
   } else {
     const node = find(parts, op.category);
     if (node.type !== "line") throw new ShareError(`"${op.category}" isn't a tracked category — only tracked categories can be removed.`);
@@ -171,9 +208,11 @@ export function applyShareOp(input: TreeParts, op: ShareOp): TreeParts & { chang
   const changes = touched.map(({ node, was }): ShareChange => ({
     name: nameOf(node),
     level: levelOf(node),
+    ...(renamedFrom && node === touched[0].node ? { renamedFrom } : {}),
     before: was,
     after: op.kind === "remove" && node === touched[0].node ? null : after.of(node),
   }));
+  if (added) changes.push({ name: nameOf(added.node), level: "line", before: null, after: after.of(added.node) });
   return { ...parts, lines: after.r.lines, changes };
 }
 
@@ -188,7 +227,7 @@ export async function changeBudgetShare(db: PrismaClient, organisationId: string
   });
   if (!plan) throw new ShareError("You don't have a live budget plan yet. Start one on the Budget page first.");
   if (!plan.groups.length) {
-    throw new ShareError("Your plan isn't split into buckets, so it has no shares to change. Use set_budget to change a category's limit.");
+    throw new ShareError("Your plan isn't split into main categories, so it has no shares to change. Use set_budget to change a category's limit.");
   }
 
   const income = Number(plan.expectedIncome);
@@ -202,9 +241,19 @@ export async function changeBudgetShare(db: PrismaClient, organisationId: string
   const result = applyShareOp({ income, groups, lines }, op);
 
   await db.$transaction(async (tx: Prisma.TransactionClient) => {
-    for (const g of result.groups) {
+    const ids = new Map<string, string>(); // new groups get their real id here
+    let groupOrder = plan.groups.length;
+    // Main categories first, so a subcategory can point at its parent.
+    for (const g of [...result.groups].sort((a, b) => Number(!!a.parentKey) - Number(!!b.parentKey))) {
       const was = groups.find((x) => x.key === g.key);
-      if (was && was.percent !== g.percent) await tx.budgetPlanGroup.update({ where: { id: g.key }, data: { percent: g.percent } });
+      if (!was) {
+        const row = await tx.budgetPlanGroup.create({
+          data: { planId: plan.id, parentId: g.parentKey ? (ids.get(g.parentKey) ?? g.parentKey) : null, name: g.name, percent: g.percent, payFirst: g.payFirst, sortOrder: groupOrder++ },
+        });
+        ids.set(g.key, row.id);
+      } else if (was.percent !== g.percent || was.name !== g.name) {
+        await tx.budgetPlanGroup.update({ where: { id: g.key }, data: { percent: g.percent, name: g.name } });
+      }
     }
     const kept = new Set(result.lines.map((l) => key(l.category)));
     for (const l of plan.lines) {
@@ -218,7 +267,7 @@ export async function changeBudgetShare(db: PrismaClient, organisationId: string
         await tx.budgetPlanLine.update({ where: { id: old.id }, data: { limitAmount: l.limit, percent: l.percent } });
       } else {
         await tx.budgetPlanLine.create({
-          data: { planId: plan.id, category: l.category, limitAmount: l.limit, percent: l.percent, groupId: l.groupKey, tier: l.tier, sortOrder: order++ },
+          data: { planId: plan.id, category: l.category, limitAmount: l.limit, percent: l.percent, groupId: l.groupKey ? (ids.get(l.groupKey) ?? l.groupKey) : null, tier: l.tier, sortOrder: order++ },
         });
       }
     }
@@ -228,7 +277,7 @@ export async function changeBudgetShare(db: PrismaClient, organisationId: string
 
 // ─── From a chat call ──────────────────────────────────────────────────────────────────
 
-export const SHARE_TOOLS = ["set_budget_share", "add_budget_line", "remove_budget_line"] as const;
+export const SHARE_TOOLS = ["set_budget_share", "add_budget_line", "remove_budget_line", "rename_budget_group", "add_budget_group"] as const;
 
 const text = (v: unknown) => String(v ?? "").trim();
 function optNumber(v: unknown, label: string): number | undefined {
@@ -242,12 +291,23 @@ function optNumber(v: unknown, label: string): number | undefined {
 export function shareOpFromCall(tool: string, args: Record<string, unknown>): ShareOp {
   const takeFrom = text(args.takeFrom) || undefined;
   if (tool === "set_budget_share") {
-    if (!text(args.name)) throw new ShareError("name is required: the bucket, category or tracked category to change.");
+    if (!text(args.name)) throw new ShareError("name is required: the main category, subcategory or tracked category to change.");
     return { kind: "set", name: text(args.name), percent: optNumber(args.percent, "percent"), amount: optNumber(args.amount, "amount"), takeFrom };
   }
   if (tool === "add_budget_line") {
-    if (!text(args.category) || !text(args.group)) throw new ShareError("category and group are required: what to track, and the bucket or category to put it in.");
+    if (!text(args.category) || !text(args.group)) throw new ShareError("category and group are required: what to track, and the main category or subcategory to put it in.");
     return { kind: "add", category: text(args.category), group: text(args.group), percent: optNumber(args.percent, "percent"), amount: optNumber(args.amount, "amount"), takeFrom };
+  }
+  if (tool === "rename_budget_group") {
+    if (!text(args.name) || !text(args.newName)) throw new ShareError("name and newName are required: the main category or subcategory, and what to call it.");
+    return { kind: "rename", name: text(args.name), newName: text(args.newName) };
+  }
+  if (tool === "add_budget_group") {
+    const percent = optNumber(args.percent, "percent");
+    if (!text(args.name) || !text(args.category) || percent === undefined) {
+      throw new ShareError("name, category and percent are required: the new category's name, the first spending category it tracks, and its share.");
+    }
+    return { kind: "addGroup", name: text(args.name), parent: text(args.parent) || undefined, category: text(args.category), percent, takeFrom };
   }
   if (tool === "remove_budget_line") {
     if (!text(args.category)) throw new ShareError("category is required: the tracked category to remove.");
@@ -260,6 +320,7 @@ const num = (n: number) => String(round2(n));
 /** "Food & Dining 22% → 25% (15400 → 17500)" for the confirmation line. */
 export function describeChange(c: ShareChange): string {
   const share = (x: { percent: number | null; amount: number }) => (x.percent == null ? num(x.amount) : `${num(x.percent)}%`);
+  if (c.renamedFrom) return `${c.renamedFrom} renamed to ${c.name}`;
   if (!c.before && c.after) return `${c.name} added at ${share(c.after)} (${num(c.after.amount)})`;
   if (c.before && !c.after) return `${c.name} removed (was ${num(c.before.amount)})`;
   if (c.before && c.after) return `${c.name} ${share(c.before)} → ${share(c.after)} (${num(c.before.amount)} → ${num(c.after.amount)})`;

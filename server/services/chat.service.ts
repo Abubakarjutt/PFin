@@ -39,7 +39,7 @@ const APP_UI_GUIDE = `
 App pages & navigation:
 /pf/dashboard — overview: spending summary, month so far, insights
 /pf/transactions — every transaction; add one, import a bank statement (PDF/image/CSV) or SMS, fix categories
-/budgets — the monthly budget plan: split income into buckets by percentage (living, growth, investing, giving, self-development), then into categories; every transaction is tracked against its category and bucket
+/budgets — the monthly budget plan: split income into main categories by percentage (living, growth, investing, giving, self-development), then into categories; every transaction is tracked against its category and bucket
 /tax — tax report by year
 /goals — savings goals: target amount and date, contribute money
 /recurring — recurring income and expenses (salary, rent, subscriptions)
@@ -47,7 +47,7 @@ App pages & navigation:
 /settings — business name, currency, AI engine, backup
 
 How-to guides (use these when the user asks "how do I…"):
-Plan the month: Budgets → enter your income → "Split my income" → change any bucket, category or percentage → "Confirm & start tracking". To change a live plan: "Edit plan", or ask me to adjust one category (for example "give groceries 3% more, take it from eating out").
+Plan the month: Budgets → enter your income → "Split my income" → change any main category, subcategory or percentage → "Confirm & start tracking". To change a live plan: "Edit plan", or ask me to adjust one category (for example "give groceries 3% more, take it from eating out").
 Add a transaction: Transactions → "Add transaction", or just tell me ("I spent 40 on lunch").
 Import a statement: Transactions → Import → choose the PDF, image or CSV → review the rows → confirm.
 Close a month: Transactions or Dashboard → "Close month" when you are paid; the next month starts from that date.
@@ -67,10 +67,12 @@ Personal Finance Budgets:
 - set_budgets: {"budgets":[{"category","limitAmount","name?","period?"},...]} — create or update several category budgets at once
 - list_budgets: {} — show current budgets with spending progress
 Budget readjustment (flat plan): always call list_budgets first to get current limits, compute the new values, then call set_budgets. Show before→after numbers in your reply.
-Multi-level budget — when list_budgets shows a "split" (buckets of income, categories inside them, tracked categories inside those). Change it only with these small edits; never rebuild or replace the plan:
-- set_budget_share: {"name","percent?","amount?","takeFrom?"} — change one bucket, category or tracked category. percent is its share of what it sits in (a bucket's is of income); amount (tracked categories only) makes it a fixed amount. takeFrom names a sibling that gives up the same share, so the group still adds up (e.g. "more on groceries, less on eating out").
-- add_budget_line: {"category","group","percent?","amount?","takeFrom?"} — track one more category inside a named bucket or category
+Multi-level budget — when list_budgets shows a "split" (main categories as shares of income, subcategories inside them, tracked categories inside those). Change it only with these small edits; never rebuild or replace the plan:
+- set_budget_share: {"name","percent?","amount?","takeFrom?"} — change one main category, subcategory or tracked category. percent is its share of what it sits in (a main category's is of income); amount (tracked categories only) makes it a fixed amount. takeFrom names a sibling that gives up the same share, so the group still adds up (e.g. "more on groceries, less on eating out").
+- add_budget_line: {"category","group","percent?","amount?","takeFrom?"} — track one more category inside a named main category or subcategory
 - remove_budget_line: {"category"} — stop tracking a category
+- rename_budget_group: {"name","newName"} — rename a main category or subcategory (not a tracked spending category)
+- add_budget_group: {"name","parent?","category","percent","takeFrom?"} — create a new main category (no parent) or a subcategory inside the main category named in parent. category is the first tracked spending category it holds (it can't be empty); percent is its share of income, or of parent; takeFrom names a sibling that gives up the share
 Recurring Items:
 - create_recurring: {"name","amount","type":"INCOME|EXPENSE","frequency":"DAILY|WEEKLY|FORTNIGHTLY|MONTHLY|QUARTERLY|YEARLY","nextDueDate?","category?","description?"}
 - list_recurring: {"type?":"INCOME|EXPENSE"}
@@ -269,7 +271,9 @@ export async function executeToolCall(
         return await toolSetBudgets(db, organisationId, toolCall.args);
       case "set_budget_share":
       case "add_budget_line":
-      case "remove_budget_line": {
+      case "remove_budget_line":
+      case "rename_budget_group":
+      case "add_budget_group": {
         const changes = await changeBudgetShare(db, organisationId, shareOpFromCall(toolCall.tool, toolCall.args));
         return { tool: toolCall.tool, success: true, data: { changes, summary: changes.map(describeChange).join("; ") } };
       }

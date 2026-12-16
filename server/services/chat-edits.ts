@@ -21,7 +21,7 @@ export function editableFields(tool: string, args: Args): EditableField[] {
       { key: "limitAmount", label: "Monthly limit", type: "number", value: String(args.limitAmount ?? "") },
     ];
   }
-  if (tool === "set_budget_share" || tool === "add_budget_line") {
+  if (tool === "set_budget_share" || tool === "add_budget_line" || tool === "add_budget_group") {
     // Whichever of the two the model chose is what can be corrected.
     return args.amount !== undefined && args.amount !== null && args.amount !== ""
       ? [{ key: "amount", label: "Fixed amount", type: "number" as const, value: String(args.amount) }]

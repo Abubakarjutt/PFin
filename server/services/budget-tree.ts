@@ -77,11 +77,11 @@ export function resolveTree<L extends TreeLineInput>(
     seenNames.add(name);
     if (!(g.percent >= 0 && g.percent <= 100)) errors.push(`"${g.name}" must be between 0% and 100%`);
     const depth = depthOf(g);
-    if (depth > 1) errors.push(`"${g.name}" is nested too deep: a bucket can hold categories, but not categories inside categories`);
+    if (depth > 1) errors.push(`"${g.name}" is nested too deep: a main category can hold subcategories, but not subcategories inside subcategories`);
   }
 
   const topTotal = groups.filter((g) => !g.parentKey).reduce((s, g) => s + g.percent, 0);
-  if (topTotal > 100 + 1e-6) errors.push(`Your buckets add up to ${Math.round(topTotal * 100) / 100}% — they can't be more than 100%`);
+  if (topTotal > 100 + 1e-6) errors.push(`Your main categories add up to ${Math.round(topTotal * 100) / 100}% — they can't be more than 100%`);
 
   const amountOf = (g: TreeGroupInput): number => {
     const known = amounts.get(g.key);
@@ -102,7 +102,7 @@ export function resolveTree<L extends TreeLineInput>(
     if (l.percent == null) return l;
     const parent = l.groupKey ? byKey.get(l.groupKey) : undefined;
     if (!parent) {
-      errors.push(`"${l.category}" is set as a percentage but isn't inside a bucket or category`);
+      errors.push(`"${l.category}" is set as a percentage but isn't inside a main category or subcategory`);
       return l;
     }
     if (!(l.percent >= 0 && l.percent <= 100)) errors.push(`"${l.category}" must be between 0% and 100%`);

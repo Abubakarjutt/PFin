@@ -6,7 +6,7 @@ import { NAMED_TOOLS } from "@/server/services/chat.service";
 
 describe("the budget-share chat tools", () => {
   it("are named tools, so the model can call them directly", () => {
-    for (const t of ["set_budget_share", "add_budget_line", "remove_budget_line"]) expect(NAMED_TOOLS.has(t)).toBe(true);
+    for (const t of ["set_budget_share", "add_budget_line", "remove_budget_line", "rename_budget_group", "add_budget_group"]) expect(NAMED_TOOLS.has(t)).toBe(true);
   });
 
   it("are refused at proposal time when something is missing", () => {
@@ -16,6 +16,12 @@ describe("the budget-share chat tools", () => {
     expect(validateProposal({ tool: "add_budget_line", args: { category: "Parking" } })).toMatch(/group are required/);
     expect(validateProposal({ tool: "remove_budget_line", args: {} })).toMatch(/category is required/);
     expect(validateProposal({ tool: "set_budget_share", args: { name: "Groceries", percent: 5 } })).toBeNull();
+  });
+
+  it("check rename and create arguments", () => {
+    expect(validateProposal({ tool: "rename_budget_group", args: { name: "Living" } })).toMatch(/newName/);
+    expect(validateProposal({ tool: "add_budget_group", args: { name: "Pets", category: "Pet Care" } })).toMatch(/percent/);
+    expect(validateProposal({ tool: "add_budget_group", args: { name: "Pets", category: "Pet Care", percent: 4 } })).toBeNull();
   });
 
   it("snap a new category to a real one before the card is shown", () => {

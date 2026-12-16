@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePfCategories } from "@/app/(app)/pf/transactions/_components/category-picker";
 import { resolveTree } from "@/server/services/budget-tree";
 import { CARD_SHADOW, COLORS, textTone, TIER_LABEL, type Draft, type Tier } from "./types";
+import { isControl } from "./tree-view";
 
 type G = { key: string; parentKey: string | null; name: string; percent: string; payFirst: boolean };
 type L = { key: string; category: string; groupKey: string | null; percent: string; limit: string; tier: Tier; rationale: string; maxPerWeek: string };
@@ -48,6 +49,9 @@ export function TreeDraftEditor({
   const [groups, setGroups] = useState<G[]>(() => toGroups(draft));
   const [lines, setLines] = useState<L[]>(() => toLines(draft));
   const [income, setIncome] = useState(String(draft.expectedIncome));
+  // Every main category starts closed: its total is what matters until you open it.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
   const save = trpc.budgetPlans.saveDraft.useMutation();
   const activate = trpc.budgetPlans.activate.useMutation();
@@ -84,10 +88,30 @@ export function TreeDraftEditor({
     setGroups((gs) => gs.filter((g) => !gone.has(g.key)));
     setLines((ls) => ls.filter((l) => !(l.groupKey && gone.has(l.groupKey))));
   };
-  const addGroup = (parentKey: string | null) =>
-    setGroups((gs) => [...gs, { key: newKey(), parentKey, name: "", percent: "", payFirst: false }]);
-  const addLine = (groupKey: string) =>
+  const addGroup = (parentKey: string | null) => {
+    const key = newKey();
+    setGroups((gs) => [...gs, { key, parentKey, name: "", percent: "", payFirst: false }]);
+    // Show the new row, and the bucket it went into.
+    setOpen((o) => ({ ...o, [key]: true, ...(parentKey ? { [parentKey]: true } : {}) }));
+  };
+  const addLine = (groupKey: string) => {
     setLines((ls) => [...ls, { key: newKey(), category: "", groupKey, percent: "", limit: "", tier: "FLEXIBLE", rationale: "", maxPerWeek: "" }]);
+    setOpen((o) => ({ ...o, [groupKey]: true }));
+  };
+  const toggleButton = (key: string, name: string) => (
+    <button
+      type="button"
+      aria-expanded={!!open[key]}
+      aria-label={`${open[key] ? "Hide" : "Show"} what's inside ${name || "this category"}`}
+      onClick={() => toggle(key)}
+      className="border-border text-muted-foreground hover:bg-muted focus-visible:ring-ring flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-white outline-none focus-visible:ring-2"
+    >
+      {open[key] ? <Minus className="h-3.5 w-3.5" aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+    </button>
+  );
+  const onRowDoubleClick = (key: string) => (e: React.MouseEvent) => {
+    if (!isControl(e.target)) toggle(key);
+  };
 
   const confirm = async () => {
     try {
@@ -109,7 +133,7 @@ export function TreeDraftEditor({
           })),
       });
       await activate.mutateAsync({ id: draft.id });
-      toast.success("Plan started — every transaction now counts against its category and bucket");
+      toast.success("Plan started — every transaction now counts against its category and main category");
       onChanged();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't start the plan");
@@ -174,25 +198,32 @@ export function TreeDraftEditor({
 
   const renderCategory = (c: G) => (
     <div key={c.key} className="space-y-2 rounded-xl p-3" style={{ background: "rgba(228,225,216,0.35)" }}>
-      <div className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
-        <Input aria-label="Category name" className="font-medium" placeholder="Category, e.g. Food" value={c.name} onChange={(e) => patchGroup(c.key, { name: e.target.value })} />
-        <label className="relative">
-          <span className="sr-only">Percent of the bucket</span>
-          <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={c.percent} onChange={(e) => patchGroup(c.key, { percent: e.target.value })} />
-          <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
-        </label>
-        <p className="num px-1 text-right text-sm">{fmt(amountOf(c.key))}</p>
-        <span className="hidden sm:block" />
-        <Button aria-label="Remove category" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => removeGroup(c.key)}>
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+      <div className="flex items-center gap-2" onDoubleClick={onRowDoubleClick(c.key)} title="Double-click to show or hide what's inside">
+        {toggleButton(c.key, c.name)}
+        <div className="grid min-w-0 flex-1 grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
+          <Input aria-label="Category name" className="font-medium" placeholder="Category, e.g. Food" value={c.name} onChange={(e) => patchGroup(c.key, { name: e.target.value })} />
+          <label className="relative">
+            <span className="sr-only">Percent of the main category</span>
+            <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={c.percent} onChange={(e) => patchGroup(c.key, { percent: e.target.value })} />
+            <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
+          </label>
+          <p className="num px-1 text-right text-sm">{fmt(amountOf(c.key))}</p>
+          <span className="text-muted-foreground hidden text-xs sm:block">
+            {lines.filter((l) => l.groupKey === c.key).length} tracked
+          </span>
+          <Button aria-label="Remove category" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => removeGroup(c.key)}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
-      <div className="space-y-2 pl-3">
-        {lines.filter((l) => l.groupKey === c.key).map(renderLine)}
-        <Button variant="ghost" size="sm" onClick={() => addLine(c.key)}>
-          <Plus className="mr-1 h-3.5 w-3.5" /> Add a category to track
-        </Button>
-      </div>
+      {open[c.key] && (
+        <div className="space-y-2 pl-10">
+          {lines.filter((l) => l.groupKey === c.key).map(renderLine)}
+          <Button variant="ghost" size="sm" onClick={() => addLine(c.key)}>
+            <Plus className="mr-1 h-3.5 w-3.5" /> Track a spending category
+          </Button>
+        </div>
+      )}
     </div>
   );
 
@@ -202,7 +233,7 @@ export function TreeDraftEditor({
       <div className="rounded-2xl p-5 text-sm" style={{ background: `${COLORS.amber}1F` }}>
         <p className="font-medium">Draft plan — nothing is tracked until you confirm it.</p>
         <p className="text-muted-foreground mt-1 max-w-[68ch]">
-          Give every unit of income a job before the month starts. Buckets take a share of income, categories take a share of their bucket, and the categories you track take a share of those. Buckets marked &ldquo;set aside on payday&rdquo; come off first, so the rest is what you really have to spend.
+          Give every unit of income a job before the month starts. Main categories take a share of income, subcategories take a share of their main category, and the categories you track take a share of those. Main categories marked &ldquo;set aside on payday&rdquo; come off first, so the rest is what you really have to spend.
         </p>
       </div>
 
@@ -219,7 +250,7 @@ export function TreeDraftEditor({
             <Input className="max-w-xs" type="number" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
           </label>
           <p className="text-sm sm:text-right">
-            Buckets use{" "}
+            Main categories use{" "}
             <strong style={{ color: bucketTotal > 100.0001 ? textTone(COLORS.red) : undefined }}>{pct(bucketTotal)}</strong> of income
             {bucketTotal < 99.9999 && <span className="text-muted-foreground"> · {pct(100 - bucketTotal)} unplanned</span>}
             {setAside > 0 && (
@@ -235,44 +266,63 @@ export function TreeDraftEditor({
         </div>
       </div>
 
-      {buckets.map((b) => (
-        <div key={b.key} className="bg-card space-y-3 rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
-          <div className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
-            <Input aria-label="Bucket name" className="font-serif text-base" placeholder="Bucket, e.g. Living" value={b.name} onChange={(e) => patchGroup(b.key, { name: e.target.value })} />
-            <label className="relative">
-              <span className="sr-only">Percent of income</span>
-              <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={b.percent} onChange={(e) => patchGroup(b.key, { percent: e.target.value })} />
-              <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
-            </label>
-            <p className="num px-1 text-right text-sm font-medium">{fmt(amountOf(b.key))}</p>
-            <label className="text-muted-foreground col-span-4 flex items-center gap-1.5 text-xs sm:col-span-1">
-              <input type="checkbox" checked={b.payFirst} onChange={(e) => patchGroup(b.key, { payFirst: e.target.checked })} />
-              Set aside on payday
-            </label>
-            <Button aria-label="Remove bucket" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => removeGroup(b.key)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+      {buckets.map((b) => {
+        const cats = groups.filter((g) => g.parentKey === b.key);
+        const direct = lines.filter((l) => l.groupKey === b.key);
+        return (
+          <div key={b.key} className="bg-card space-y-3 rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
+            <div className="flex items-start gap-2" onDoubleClick={onRowDoubleClick(b.key)} title="Double-click to show or hide what's inside">
+              <div className="pt-0">{toggleButton(b.key, b.name)}</div>
+              <div className="grid min-w-0 flex-1 grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
+                <Input aria-label="Main category name" className="font-serif text-base" placeholder="Main category, e.g. Living" value={b.name} onChange={(e) => patchGroup(b.key, { name: e.target.value })} />
+                <label className="relative">
+                  <span className="sr-only">Percent of income</span>
+                  <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={b.percent} onChange={(e) => patchGroup(b.key, { percent: e.target.value })} />
+                  <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
+                </label>
+                <p className="num px-1 text-right text-sm font-medium">{fmt(amountOf(b.key))}</p>
+                <label className="text-muted-foreground col-span-4 flex items-center gap-1.5 text-xs sm:col-span-1">
+                  <input type="checkbox" checked={b.payFirst} onChange={(e) => patchGroup(b.key, { payFirst: e.target.checked })} />
+                  Set aside on payday
+                </label>
+                <Button aria-label="Remove main category" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => removeGroup(b.key)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+            {!open[b.key] && (cats.length > 0 || direct.length > 0) && (
+              <p className="text-muted-foreground pl-10 text-xs">
+                {cats.length > 0 && `${cats.length} categor${cats.length === 1 ? "y" : "ies"}`}
+                {cats.length > 0 && direct.length > 0 && " · "}
+                {direct.length > 0 && `${direct.length} tracked`}
+                {" — press + to edit them"}
+              </p>
+            )}
 
-          <div className="space-y-3">
-            {groups.filter((g) => g.parentKey === b.key).map(renderCategory)}
-            {lines.filter((l) => l.groupKey === b.key).length > 0 && (
-              <div className="space-y-2">{lines.filter((l) => l.groupKey === b.key).map(renderLine)}</div>
+            {open[b.key] && (
+              <div className="space-y-3 pl-10">
+                {cats.map(renderCategory)}
+                {direct.length > 0 && <div className="space-y-2">{direct.map(renderLine)}</div>}
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => addGroup(b.key)}>
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add a subcategory
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => addLine(b.key)}>
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Track a spending category here
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => addGroup(b.key)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Add a category
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => addLine(b.key)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Track a category here
-            </Button>
-          </div>
-        </div>
-      ))}
+        );
+      })}
+
+      <p className="text-muted-foreground text-xs">
+        Rename a main category or subcategory by editing its name. A tracked spending category should match the category your transactions use, so pick it from the suggestions or type one of your own categories.
+      </p>
 
       <Button variant="outline" onClick={() => addGroup(null)}>
-        <Plus className="mr-1 h-4 w-4" /> Add a bucket
+        <Plus className="mr-1 h-4 w-4" /> Add a main category
       </Button>
 
       {(resolved.errors.length > 0 || resolved.incomplete.length > 0 || blank) && (

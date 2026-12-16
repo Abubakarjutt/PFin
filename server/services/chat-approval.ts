@@ -97,7 +97,7 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
       args: { ...call.args, category: resolveBudgetCategory(call.args.category, ownCategories) },
     };
   }
-  if (call.tool === "add_budget_line") {
+  if (call.tool === "add_budget_line" || call.tool === "add_budget_group") {
     return { tool: call.tool, args: { ...call.args, category: resolveBudgetCategory(call.args.category, ownCategories) } };
   }
   if (call.tool === "set_budgets" && Array.isArray(call.args.budgets)) {
