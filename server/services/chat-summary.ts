@@ -59,6 +59,10 @@ export function buildToolSummary(toolResults: ToolResult[]): string {
           return `✓ Budget ${d?.action === "updated" ? "updated" : "created"} — ${d?.category}: $${d?.limitAmount}/${String(d?.period ?? "MONTHLY").toLowerCase()}`;
         case "set_budgets":
           return `✓ ${d?.saved} budget(s) saved`;
+        case "set_budget_share":
+        case "add_budget_line":
+        case "remove_budget_line":
+          return `✓ ${d?.summary}`;
         case "extract_document":
           return `✓ Document queued for extraction — check Attachments for results`;
         case "create_crm_company":

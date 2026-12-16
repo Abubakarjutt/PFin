@@ -104,20 +104,20 @@ model Organisation {
 }
 
 model User {
-  id             String    @id @default(cuid())
+  id                String    @id @default(cuid())
   // Voice input in the AI chat (local whisper.cpp — see voice.service.ts).
-  voiceInputEnabled Boolean @default(false)
-  voiceModel        String  @default("small")
-  voiceLanguage     String  @default("auto")
-  email          String    @unique
-  name           String?
-  image          String?
-  hashedPassword String?
-  emailVerified  DateTime?
-  role           UserRole  @default(OWNER)
-  gdprConsentAt  DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  voiceInputEnabled Boolean   @default(false)
+  voiceModel        String    @default("small")
+  voiceLanguage     String    @default("auto")
+  email             String    @unique
+  name              String?
+  image             String?
+  hashedPassword    String?
+  emailVerified     DateTime?
+  role              UserRole  @default(OWNER)
+  gdprConsentAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   organisationId String?
   organisation   Organisation? @relation(fields: [organisationId], references: [id])
@@ -626,24 +626,54 @@ model BudgetPlan {
   updatedAt      DateTime         @updatedAt
 
   lines   BudgetPlanLine[]
+  groups  BudgetPlanGroup[]
   reviews BudgetReview[]
 
   @@index([organisationId, status])
 }
 
 model BudgetPlanLine {
-  id          String     @id @default(cuid())
+  id          String           @id @default(cuid())
   planId      String
-  plan        BudgetPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan        BudgetPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
   category    String
-  limitAmount Decimal    @db.Decimal(19, 4)
-  tier        SpendTier  @default(FLEXIBLE)
+  limitAmount Decimal          @db.Decimal(19, 4)
+  tier        SpendTier        @default(FLEXIBLE)
   rationale   String?
   /// A visit/purchase cap per week the plan asks for (e.g. eating out), if any.
   maxPerWeek  Int?
-  sortOrder   Int        @default(0)
+  sortOrder   Int              @default(0)
+  /// The bucket or category this line sits under (multi-level plans), if any.
+  groupId     String?
+  group       BudgetPlanGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  /// Share of its group's amount; limitAmount is worked out from it. Null: a fixed amount.
+  percent     Decimal?         @db.Decimal(7, 4)
 
   @@index([planId])
+  @@index([groupId])
+}
+
+/// A bucket ("Living 70%") or a category inside one ("Food 25% of Living") in a
+/// multi-level plan. Its lines are the transaction categories that get tracked.
+model BudgetPlanGroup {
+  id        String            @id @default(cuid())
+  planId    String
+  plan      BudgetPlan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  /// Null for a bucket; a bucket's id for a category inside it.
+  parentId  String?
+  parent    BudgetPlanGroup?  @relation("BudgetPlanGroupTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  BudgetPlanGroup[] @relation("BudgetPlanGroupTree")
+  name      String
+  /// Share of the parent's amount (of expected income, for a bucket).
+  percent   Decimal           @db.Decimal(7, 4)
+  /// Set aside on payday, before the rest of the month is spent.
+  payFirst  Boolean           @default(false)
+  sortOrder Int               @default(0)
+
+  lines BudgetPlanLine[]
+
+  @@index([planId])
+  @@index([parentId])
 }
 
 /// A model review of a plan on one day, cached so reopening the page doesn't re-ask.

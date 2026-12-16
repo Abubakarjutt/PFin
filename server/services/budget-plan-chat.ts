@@ -8,6 +8,7 @@ import {
   type PlanInput,
   type SpendRow,
 } from "./budget-plan.service";
+import { resolveTree, rollupTree } from "./budget-tree";
 
 /**
  * The chat's view of the budget: the ACTIVE plan the Budgets page shows. When there is one,
@@ -18,7 +19,7 @@ import {
 async function activePlan(db: PrismaClient, organisationId: string) {
   return db.budgetPlan.findFirst({
     where: { organisationId, status: "ACTIVE" },
-    include: { lines: true },
+    include: { lines: true, groups: true },
     orderBy: { createdAt: "desc" },
   });
 }
@@ -51,7 +52,24 @@ export interface PlanBudgetRow {
   tier: string;
 }
 
+/** A multi-level plan as the model needs to see it: names, shares and money at each level. */
+export interface PlanSplit {
+  buckets: {
+    name: string;
+    percentOfIncome: number;
+    amount: number;
+    spent: number;
+    setAsideOnPayday: boolean;
+    categories: { name: string; percentOfBucket: number; amount: number; spent: number; tracked: SplitLine[] }[];
+    tracked: SplitLine[];
+  }[];
+  unallocatedPercent: number;
+}
+type SplitLine = { category: string; percent: number | null; limit: number; spent: number };
+
 export interface PlanBudgetView {
+  /** Present when the plan is split into buckets: change it with set_budget_share, add_budget_line, remove_budget_line. */
+  split?: PlanSplit;
   budgets: PlanBudgetRow[];
   plan: {
     expectedIncome: number;
@@ -80,16 +98,37 @@ export async function activeTracking(db: PrismaClient, organisationId: string) {
     if (t.type === "CREDIT") incomeSoFar += amount;
     else rows.push({ date: dayOf(t.date), merchant: t.merchantName, category: t.category, amount });
   }
-  return { input, tracking: trackPlan(input, rows, localToday(), incomeSoFar) };
+  return { input, plan, tracking: trackPlan(input, rows, localToday(), incomeSoFar) };
 }
 
 /** Per-line spend and status for the active plan, or null when there is no active plan. */
 export async function planBudgetView(db: PrismaClient, organisationId: string): Promise<PlanBudgetView | null> {
   const active = await activeTracking(db, organisationId);
   if (!active) return null;
-  const { input, tracking: tr } = active;
+  const { input, tracking: tr, plan } = active;
   const r2 = (n: number) => Math.round(n * 100) / 100;
+  let split: PlanSplit | undefined;
+  if (plan.groups.length) {
+    const groups = [...plan.groups].sort((a, b) => a.sortOrder - b.sortOrder).map((g) => ({ key: g.id, parentKey: g.parentId, name: g.name, percent: Number(g.percent), payFirst: g.payFirst }));
+    const lines = plan.lines.map((l) => ({ category: l.category, groupKey: l.groupId, percent: l.percent == null ? null : Number(l.percent), limit: Number(l.limitAmount), tier: l.tier }));
+    const rolled = rollupTree(resolveTree(input.expectedIncome, groups, lines).groups, lines, tr, input.expectedIncome);
+    const tracked = (ls: { category: string; percent: number | null; limit: number; spent: number }[]): SplitLine[] =>
+      ls.map((l) => ({ category: l.category, percent: l.percent, limit: r2(l.limit), spent: r2(l.spent) }));
+    split = {
+      buckets: rolled.buckets.map((b) => ({
+        name: b.name,
+        percentOfIncome: b.percent,
+        amount: b.amount,
+        spent: b.spent,
+        setAsideOnPayday: b.payFirst,
+        categories: b.children.map((c) => ({ name: c.name, percentOfBucket: c.percent, amount: c.amount, spent: c.spent, tracked: tracked(c.lines) })),
+        tracked: tracked(b.lines),
+      })),
+      unallocatedPercent: rolled.unallocatedPercent,
+    };
+  }
   return {
+    ...(split ? { split } : {}),
     budgets: tr.lines.map((l) => ({
       category: l.category,
       limit: l.limit,
@@ -129,7 +168,8 @@ export async function setPlanLine(
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const existing = plan.lines.find((l) => norm(l.category) === norm(category));
   if (existing) {
-    await db.budgetPlanLine.update({ where: { id: existing.id }, data: { limitAmount: new Prisma.Decimal(monthly) } });
+    // An amount asked for in the chat is a fixed amount: it no longer follows a percentage.
+    await db.budgetPlanLine.update({ where: { id: existing.id }, data: { limitAmount: new Prisma.Decimal(monthly), percent: null } });
   } else {
     await db.budgetPlanLine.create({
       data: {

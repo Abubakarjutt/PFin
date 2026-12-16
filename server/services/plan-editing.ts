@@ -21,7 +21,7 @@ export async function planForEditing(db: Db, organisationId: string) {
     income: Number(plan.expectedIncome),
     savings: Number(plan.savingsTarget),
     days: plan.expectedDays,
-    lines: plan.lines.map((l) => [l.category, Number(l.limitAmount), l.tier, l.rationale, l.maxPerWeek]),
+    lines: plan.lines.map((l) => [l.category, Number(l.limitAmount), l.tier, l.rationale, l.maxPerWeek, l.groupId, l.percent?.toString() ?? null]),
   };
   const basis = createHash("sha256").update(JSON.stringify([kind, fields])).digest("hex").slice(0, 24);
   return { kind, plan, basis };

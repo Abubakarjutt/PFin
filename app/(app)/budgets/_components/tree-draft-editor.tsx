@@ -1,0 +1,301 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { trpc } from "@/lib/trpc/client";
+import { formatCurrency } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { usePfCategories } from "@/app/(app)/pf/transactions/_components/category-picker";
+import { resolveTree } from "@/server/services/budget-tree";
+import { CARD_SHADOW, COLORS, textTone, TIER_LABEL, type Draft, type Tier } from "./types";
+
+type G = { key: string; parentKey: string | null; name: string; percent: string; payFirst: boolean };
+type L = { key: string; category: string; groupKey: string | null; percent: string; limit: string; tier: Tier; rationale: string; maxPerWeek: string };
+
+const num = (s: string) => (Number.isFinite(parseFloat(s)) ? parseFloat(s) : 0);
+const newKey = () => crypto.randomUUID();
+const pct = (n: number) => `${Math.round(n * 100) / 100}%`;
+
+const toGroups = (d: Draft): G[] =>
+  d.groups.map((g) => ({ key: g.id, parentKey: g.parentId, name: g.name, percent: String(g.percent), payFirst: g.payFirst }));
+const toLines = (d: Draft): L[] =>
+  d.lines.map((l) => ({
+    key: l.id,
+    category: l.category,
+    groupKey: l.groupId,
+    percent: l.percent == null ? "" : String(l.percent),
+    limit: String(l.limit),
+    tier: l.tier,
+    rationale: l.rationale ?? "",
+    maxPerWeek: l.maxPerWeek == null ? "" : String(l.maxPerWeek),
+  }));
+
+/** Edits a plan split into buckets (percent of income), categories and tracked lines. */
+export function TreeDraftEditor({
+  draft,
+  currency,
+  onChanged,
+}: {
+  draft: Draft;
+  currency: string;
+  onChanged: () => void;
+}) {
+  const fmt = (n: number) => formatCurrency(n, currency);
+  const categories = usePfCategories();
+  const [groups, setGroups] = useState<G[]>(() => toGroups(draft));
+  const [lines, setLines] = useState<L[]>(() => toLines(draft));
+  const [income, setIncome] = useState(String(draft.expectedIncome));
+
+  const save = trpc.budgetPlans.saveDraft.useMutation();
+  const activate = trpc.budgetPlans.activate.useMutation();
+  const discardDraft = trpc.budgetPlans.discardDraft.useMutation({ onSuccess: onChanged, onError: (e) => toast.error(e.message) });
+
+  // The same maths the server uses, run as the user types so every amount is live.
+  const resolved = useMemo(
+    () =>
+      resolveTree(
+        num(income),
+        groups.map((g) => ({ key: g.key, parentKey: g.parentKey, name: g.name.trim() || "Unnamed", percent: num(g.percent), payFirst: g.payFirst })),
+        lines.map((l) => ({
+          category: l.category.trim() || `(line ${l.key})`,
+          groupKey: l.groupKey,
+          percent: l.percent === "" ? null : num(l.percent),
+          limit: num(l.limit),
+          tier: l.tier,
+        }))
+      ),
+    [income, groups, lines]
+  );
+  const amountOf = (key: string) => resolved.groups.find((g) => g.key === key)?.amount ?? 0;
+  const limitOf = (i: number) => resolved.lines[i]?.limit ?? 0;
+
+  const buckets = groups.filter((g) => !g.parentKey);
+  const bucketTotal = buckets.reduce((s, g) => s + num(g.percent), 0);
+  const setAside = buckets.filter((g) => g.payFirst).reduce((s, g) => s + amountOf(g.key), 0);
+  const blank = lines.some((l) => !l.category.trim());
+
+  const patchGroup = (key: string, patch: Partial<G>) => setGroups((gs) => gs.map((g) => (g.key === key ? { ...g, ...patch } : g)));
+  const patchLine = (key: string, patch: Partial<L>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const removeGroup = (key: string) => {
+    const gone = new Set([key, ...groups.filter((g) => g.parentKey === key).map((g) => g.key)]);
+    setGroups((gs) => gs.filter((g) => !gone.has(g.key)));
+    setLines((ls) => ls.filter((l) => !(l.groupKey && gone.has(l.groupKey))));
+  };
+  const addGroup = (parentKey: string | null) =>
+    setGroups((gs) => [...gs, { key: newKey(), parentKey, name: "", percent: "", payFirst: false }]);
+  const addLine = (groupKey: string) =>
+    setLines((ls) => [...ls, { key: newKey(), category: "", groupKey, percent: "", limit: "", tier: "FLEXIBLE", rationale: "", maxPerWeek: "" }]);
+
+  const confirm = async () => {
+    try {
+      await save.mutateAsync({
+        id: draft.id,
+        expectedIncome: num(income),
+        savingsTarget: draft.savingsTarget,
+        groups: groups.map((g) => ({ key: g.key, parentKey: g.parentKey, name: g.name.trim(), percent: num(g.percent), payFirst: g.payFirst })),
+        lines: lines
+          .filter((l) => l.category.trim())
+          .map((l) => ({
+            category: l.category.trim(),
+            limit: num(l.limit),
+            tier: l.tier,
+            rationale: l.rationale.trim() || null,
+            maxPerWeek: l.maxPerWeek === "" ? null : Math.round(num(l.maxPerWeek)),
+            groupKey: l.groupKey,
+            percent: l.percent === "" ? null : num(l.percent),
+          })),
+      });
+      await activate.mutateAsync({ id: draft.id });
+      toast.success("Plan started — every transaction now counts against its category and bucket");
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't start the plan");
+    }
+  };
+
+  const renderLine = (l: L) => {
+    const i = lines.findIndex((x) => x.key === l.key);
+    const fixed = l.percent === "";
+    return (
+      <div key={l.key} className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
+        <Input
+          aria-label="Subcategory"
+          list="tree-categories"
+          placeholder="Category to track"
+          value={l.category}
+          onChange={(e) => patchLine(l.key, { category: e.target.value })}
+        />
+        <label className="relative">
+          <span className="sr-only">Percent of its group</span>
+          <Input
+            className="pr-6 text-right"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            placeholder="—"
+            value={l.percent}
+            onChange={(e) => patchLine(l.key, { percent: e.target.value })}
+          />
+          <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
+        </label>
+        <Input
+          aria-label={fixed ? "Fixed amount" : "Amount from the percentage"}
+          className="num text-right"
+          type="number"
+          min="0"
+          step="0.01"
+          value={fixed ? l.limit : String(limitOf(i))}
+          onChange={(e) => patchLine(l.key, { percent: "", limit: e.target.value })}
+        />
+        <div className="hidden sm:block">
+          <Select value={l.tier} onValueChange={(v) => patchLine(l.key, { tier: v as Tier })}>
+            <SelectTrigger aria-label="Type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(TIER_LABEL) as Tier[]).map((t) => (
+                <SelectItem key={t} value={t}>
+                  {TIER_LABEL[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button aria-label="Remove line" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    );
+  };
+
+  const renderCategory = (c: G) => (
+    <div key={c.key} className="space-y-2 rounded-xl p-3" style={{ background: "rgba(228,225,216,0.35)" }}>
+      <div className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
+        <Input aria-label="Category name" className="font-medium" placeholder="Category, e.g. Food" value={c.name} onChange={(e) => patchGroup(c.key, { name: e.target.value })} />
+        <label className="relative">
+          <span className="sr-only">Percent of the bucket</span>
+          <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={c.percent} onChange={(e) => patchGroup(c.key, { percent: e.target.value })} />
+          <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
+        </label>
+        <p className="num px-1 text-right text-sm">{fmt(amountOf(c.key))}</p>
+        <span className="hidden sm:block" />
+        <Button aria-label="Remove category" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => removeGroup(c.key)}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <div className="space-y-2 pl-3">
+        {lines.filter((l) => l.groupKey === c.key).map(renderLine)}
+        <Button variant="ghost" size="sm" onClick={() => addLine(c.key)}>
+          <Plus className="mr-1 h-3.5 w-3.5" /> Add a category to track
+        </Button>
+      </div>
+    </div>
+  );
+
+  const busy = save.isPending || activate.isPending;
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl p-5 text-sm" style={{ background: `${COLORS.amber}1F` }}>
+        <p className="font-medium">Draft plan — nothing is tracked until you confirm it.</p>
+        <p className="text-muted-foreground mt-1 max-w-[68ch]">
+          Give every unit of income a job before the month starts. Buckets take a share of income, categories take a share of their bucket, and the categories you track take a share of those. Buckets marked &ldquo;set aside on payday&rdquo; come off first, so the rest is what you really have to spend.
+        </p>
+      </div>
+
+      <datalist id="tree-categories">
+        {categories.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+
+      <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_auto]">
+          <label className="space-y-1.5 text-sm">
+            <span className="text-muted-foreground text-xs font-medium">Income this month</span>
+            <Input className="max-w-xs" type="number" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
+          </label>
+          <p className="text-sm sm:text-right">
+            Buckets use{" "}
+            <strong style={{ color: bucketTotal > 100.0001 ? textTone(COLORS.red) : undefined }}>{pct(bucketTotal)}</strong> of income
+            {bucketTotal < 99.9999 && <span className="text-muted-foreground"> · {pct(100 - bucketTotal)} unplanned</span>}
+            {setAside > 0 && (
+              <>
+                <br />
+                <span className="text-muted-foreground">Set aside on payday </span>
+                <strong className="num">{fmt(setAside)}</strong>
+                <span className="text-muted-foreground"> · left to spend </span>
+                <strong className="num">{fmt(num(income) - setAside)}</strong>
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+
+      {buckets.map((b) => (
+        <div key={b.key} className="bg-card space-y-3 rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
+          <div className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
+            <Input aria-label="Bucket name" className="font-serif text-base" placeholder="Bucket, e.g. Living" value={b.name} onChange={(e) => patchGroup(b.key, { name: e.target.value })} />
+            <label className="relative">
+              <span className="sr-only">Percent of income</span>
+              <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={b.percent} onChange={(e) => patchGroup(b.key, { percent: e.target.value })} />
+              <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
+            </label>
+            <p className="num px-1 text-right text-sm font-medium">{fmt(amountOf(b.key))}</p>
+            <label className="text-muted-foreground col-span-4 flex items-center gap-1.5 text-xs sm:col-span-1">
+              <input type="checkbox" checked={b.payFirst} onChange={(e) => patchGroup(b.key, { payFirst: e.target.checked })} />
+              Set aside on payday
+            </label>
+            <Button aria-label="Remove bucket" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => removeGroup(b.key)}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          <div className="space-y-3">
+            {groups.filter((g) => g.parentKey === b.key).map(renderCategory)}
+            {lines.filter((l) => l.groupKey === b.key).length > 0 && (
+              <div className="space-y-2">{lines.filter((l) => l.groupKey === b.key).map(renderLine)}</div>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => addGroup(b.key)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Add a category
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => addLine(b.key)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Track a category here
+            </Button>
+          </div>
+        </div>
+      ))}
+
+      <Button variant="outline" onClick={() => addGroup(null)}>
+        <Plus className="mr-1 h-4 w-4" /> Add a bucket
+      </Button>
+
+      {(resolved.errors.length > 0 || resolved.incomplete.length > 0 || blank) && (
+        <ul className="space-y-1 text-sm" aria-live="polite">
+          {resolved.errors.map((e) => (
+            <li key={e} style={{ color: textTone(COLORS.red) }}>{e}</li>
+          ))}
+          {resolved.incomplete.map((e) => (
+            <li key={e} className="text-muted-foreground">{e}</li>
+          ))}
+          {blank && <li className="text-muted-foreground">A line has no category name. It will be left out.</li>}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={confirm} disabled={busy || resolved.errors.length > 0 || resolved.incomplete.length > 0 || buckets.length === 0}>
+          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Confirm &amp; start tracking
+        </Button>
+        <Button variant="ghost" onClick={() => discardDraft.mutate({ id: draft.id })} disabled={discardDraft.isPending}>
+          Discard
+        </Button>
+      </div>
+    </div>
+  );
+}

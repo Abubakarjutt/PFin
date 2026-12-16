@@ -7,6 +7,7 @@ import { applyEdits, withEditable } from "./chat-edits";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { executeToolCall, localDateString, NAMED_TOOLS, resolvePfCategory } from "./chat.service";
 import { guessPfCategory, resolveBudgetCategory } from "./pf-categories.service";
+import { SHARE_TOOLS, ShareError, shareOpFromCall } from "./budget-share";
 import type { ToolCall, ToolResult } from "./chat.service";
 import { coerceInput, findAppAction } from "./chat-actions";
 import { closedMonthFor, closedMonthWarning } from "./pf-cycle.service";
@@ -96,6 +97,9 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
       args: { ...call.args, category: resolveBudgetCategory(call.args.category, ownCategories) },
     };
   }
+  if (call.tool === "add_budget_line") {
+    return { tool: call.tool, args: { ...call.args, category: resolveBudgetCategory(call.args.category, ownCategories) } };
+  }
   if (call.tool === "set_budgets" && Array.isArray(call.args.budgets)) {
     return {
       tool: call.tool,
@@ -128,6 +132,13 @@ export function validateProposal(call: ToolCall): string | null {
   }
   if (!NAMED_TOOLS.has(call.tool)) {
     return `Unknown tool "${call.tool}". Use a tool from the list, or an app action ("<area>.<name>").`;
+  }
+  if ((SHARE_TOOLS as readonly string[]).includes(call.tool)) {
+    try {
+      shareOpFromCall(call.tool, call.args);
+    } catch (e) {
+      return e instanceof ShareError ? e.message : "Invalid budget change";
+    }
   }
   if (call.tool === "add_pf_transaction") {
     if (!String(call.args.merchantName ?? "").trim() || !(Number(call.args.amount) > 0)) {

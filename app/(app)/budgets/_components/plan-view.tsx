@@ -1,11 +1,12 @@
 "use client";
 
 import { formatCurrency } from "@/lib/utils";
-import { CARD_SHADOW, COLORS, TIER_LABEL, textTone, type Plan, type Tracking } from "./types";
+import { CARD_SHADOW, COLORS, TIER_LABEL, textTone, type Plan, type Tracking, type Tree } from "./types";
+import { TreeView } from "./tree-view";
 
-const statusColor = (s: "ON_TRACK" | "WATCH" | "OVER") =>
+export const statusColor = (s: "ON_TRACK" | "WATCH" | "OVER") =>
   s === "OVER" ? COLORS.red : s === "WATCH" ? COLORS.amber : COLORS.green;
-const statusText = { ON_TRACK: "On track", WATCH: "Watch", OVER: "Over" } as const;
+export const statusText = { ON_TRACK: "On track", WATCH: "Watch", OVER: "Over" } as const;
 
 function Stat({
   label,
@@ -34,7 +35,7 @@ function Stat({
   );
 }
 
-function Bar({
+export function Bar({
   used,
   pace,
   color,
@@ -76,10 +77,13 @@ function Bar({
 export function PlanView({
   plan,
   tracking,
+  tree,
   currency,
 }: {
   plan: Plan;
   tracking: Tracking;
+  /** Present for a multi-level plan: spending rolled up through buckets and categories. */
+  tree?: Tree | null;
   currency: string;
 }) {
   const fmt = (n: number) => formatCurrency(n, currency);
@@ -139,6 +143,9 @@ export function PlanView({
         />
       </div>
 
+      {tree && <TreeView tree={tree} pace={pace} income={plan.expectedIncome} currency={currency} />}
+
+      {!tree && (
       <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="font-serif text-lg">Your plan</h2>
@@ -195,6 +202,7 @@ export function PlanView({
           })}
         </div>
       </div>
+      )}
 
       {tracking.unplanned.length > 0 && (
         <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>

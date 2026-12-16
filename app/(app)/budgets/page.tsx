@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, PencilRuler, Sparkles } from "lucide-react";
+import { Loader2, PencilRuler, Percent, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { PlanView } from "./_components/plan-view";
 import { ReviewPanel } from "./_components/review-panel";
 import { HistoryPanel } from "./_components/history-panel";
 import { DraftEditor } from "./_components/draft-editor";
+import { TreeDraftEditor } from "./_components/tree-draft-editor";
 
 export default function BudgetPage() {
   const utils = trpc.useUtils();
@@ -34,6 +35,9 @@ export default function BudgetPage() {
     onError: (e) => toast.error(e.message),
   });
   const blank = trpc.budgetPlans.startBlank.useMutation({ onSuccess: changed, onError: (e) => toast.error(e.message) });
+  const [splitIncome, setSplitIncome] = useState("");
+  const editPlan = trpc.budgetPlans.startEdit.useMutation({ onSuccess: changed, onError: (e) => toast.error(e.message) });
+  const percentPlan = trpc.budgetPlans.startPercentPlan.useMutation({ onSuccess: changed, onError: (e) => toast.error(e.message) });
   const [carry, setCarry] = useState(false);
   const [newIncome, setNewIncome] = useState("");
   const rollOver = trpc.budgetPlans.rollOver.useMutation({
@@ -66,12 +70,18 @@ export default function BudgetPage() {
     <div className="flex h-full flex-col">
       <PageHeader
         title="Budget"
-        description="Plan the month with your own words, then track it day by day."
+        description="Give every unit of income a job, then track it day by day."
         action={
           data?.active && !data.draft ? (
-            <Button variant="outline" onClick={() => setAdjusting((v) => !v)}>
-              <Sparkles className="mr-2 h-4 w-4" /> Adjust with AI
-            </Button>
+            data.tree ? (
+              <Button variant="outline" onClick={() => editPlan.mutate()} disabled={editPlan.isPending}>
+                <PencilRuler className="mr-2 h-4 w-4" /> Edit plan
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => setAdjusting((v) => !v)}>
+                <Sparkles className="mr-2 h-4 w-4" /> Adjust with AI
+              </Button>
+            )
           ) : undefined
         }
       />
@@ -86,7 +96,11 @@ export default function BudgetPage() {
             Couldn&apos;t load your budget. <button className="underline" onClick={() => refetch()}>Try again</button>
           </p>
         ) : data.draft ? (
-          <DraftEditor key={data.draft.id} draft={data.draft} notes={notes} currency={currency} onChanged={changed} />
+          data.draft.groups.length > 0 ? (
+            <TreeDraftEditor key={data.draft.id} draft={data.draft} currency={currency} onChanged={changed} />
+          ) : (
+            <DraftEditor key={data.draft.id} draft={data.draft} notes={notes} currency={currency} onChanged={changed} />
+          )
         ) : data.active && data.tracking ? (
           <>
             {data.needsRollover && (
@@ -114,9 +128,15 @@ export default function BudgetPage() {
                   >
                     Use the same plan
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => setAdjusting(true)}>
-                    Adjust with AI
-                  </Button>
+                  {data.tree ? (
+                    <Button size="sm" variant="outline" onClick={() => editPlan.mutate()} disabled={editPlan.isPending}>
+                      Edit plan
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => setAdjusting(true)}>
+                      Adjust with AI
+                    </Button>
+                  )}
                 </span>
               </div>
             )}
@@ -136,7 +156,7 @@ export default function BudgetPage() {
               </div>
             )}
 
-            <PlanView plan={data.active} tracking={data.tracking} currency={currency} />
+            <PlanView plan={data.active} tracking={data.tracking} tree={data.tree} currency={currency} />
             <ReviewPanel
               initial={data.review}
               currency={currency}
@@ -149,22 +169,45 @@ export default function BudgetPage() {
           <div className="rounded-2xl bg-card p-5 md:p-8" style={{ boxShadow: CARD_SHADOW }}>
             <h2 className="font-serif text-2xl">Plan your month</h2>
             <p className="text-muted-foreground mb-5 mt-1 max-w-xl text-sm">
-              Tell the planner about your income and what you want from this month. It looks at your past spending and proposes a budget — you can edit it before it starts. Then every purchase is tracked against it, with advice when habits drift.
+              Give every unit of income a job before the month starts. Split it into buckets by percentage, then into categories, and every purchase is tracked against its category and its bucket. Start from 70% living, 10% growing your income, 10% investing, 5% giving and 5% learning. Investing and giving are set aside on payday. Every bucket, category and percentage is yours to change before you start.
             </p>
-            <PlanPrompt
-              pending={generate.isPending}
-              submitLabel="Plan my month"
-              onSubmit={(instructions) => generate.mutate({ instructions, expectedDays })}
-            />
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                percentPlan.mutate({ expectedIncome: Number(splitIncome), expectedDays });
+              }}
+            >
+              <label className="space-y-1.5 text-sm">
+                <span className="text-muted-foreground text-xs font-medium">Income this month</span>
+                <Input className="w-40" type="number" min="1" step="0.01" required value={splitIncome} onChange={(e) => setSplitIncome(e.target.value)} />
+              </label>
+              <Button type="submit" disabled={percentPlan.isPending || !(Number(splitIncome) > 0)}>
+                {percentPlan.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Percent className="mr-2 h-4 w-4" />}
+                Split my income
+              </Button>
+            </form>
             <div className="mt-6 flex flex-wrap items-center gap-6 border-t pt-4 text-sm">
               <label className="flex items-center gap-2">
                 <span className="text-muted-foreground text-xs">Days until next payday</span>
                 <Input className="h-8 w-20" type="number" min="7" max="62" value={days} onChange={(e) => setDays(e.target.value)} />
               </label>
               <Button variant="ghost" size="sm" disabled={blank.isPending} onClick={() => blank.mutate({ expectedIncome: 0, expectedDays })}>
-                <PencilRuler className="mr-2 h-4 w-4" /> Build it by hand instead
+                <PencilRuler className="mr-2 h-4 w-4" /> Build a plain category list by hand
               </Button>
             </div>
+            <details className="mt-4 border-t pt-4 text-sm">
+              <summary className="text-muted-foreground cursor-pointer">Draft a simple category plan from your words instead</summary>
+              <p className="text-muted-foreground mb-3 mt-2 max-w-xl text-xs">
+                The AI proposes one limit per category from your past spending. It isn&apos;t split into buckets. After the plan starts, the chat can still adjust individual categories.
+              </p>
+              <PlanPrompt
+                compact
+                pending={generate.isPending}
+                submitLabel="Draft a simple plan"
+                onSubmit={(instructions) => generate.mutate({ instructions, expectedDays })}
+              />
+            </details>
           </div>
         )}
       </div>
