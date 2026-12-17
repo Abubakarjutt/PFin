@@ -61,7 +61,6 @@ export function resolveTree<L extends TreeLineInput>(
   const errors: string[] = [];
   const incomplete: string[] = [];
   const byKey = new Map(groups.map((g) => [g.key, g]));
-  const amounts = new Map<string, number>();
 
   // Depth: a bucket, or a category directly inside one.
   const depthOf = (g: TreeGroupInput): number => {
@@ -83,18 +82,43 @@ export function resolveTree<L extends TreeLineInput>(
   const topTotal = groups.filter((g) => !g.parentKey).reduce((s, g) => s + g.percent, 0);
   if (topTotal > 100 + 1e-6) errors.push(`Your main categories add up to ${Math.round(topTotal * 100) / 100}% — they can't be more than 100%`);
 
-  const amountOf = (g: TreeGroupInput): number => {
-    const known = amounts.get(g.key);
-    if (known !== undefined) return known;
-    const parentAmount = g.parentKey && byKey.has(g.parentKey) ? amountOf(byKey.get(g.parentKey)!) : income;
-    const a = round2((parentAmount * g.percent) / 100);
-    amounts.set(g.key, a);
-    return a;
+  // Amounts are settled top-down in whole cents. Rounding every share to the nearest cent can leave the pieces
+  // a few cents over what holds them (a split of 100% that adds up to 100.03%), which would make a plan that is
+  // fine on paper look over its income. When rounding is all that is wrong, the extra cents come off the
+  // biggest shares; a real over-assignment is left as it is, so it is still reported below.
+  const groupCents = new Map<string, number>();
+  const lineCents = new Map<number, number>();
+  const settle = (parentKey: string | null, parentCents: number, seen: Set<string>) => {
+    const kids = groups.filter((g) => (g.parentKey ?? null) === parentKey && !seen.has(g.key));
+    // `up` is how far rounding pushed a share above its exact value, in cents.
+    const shares: { cents: number; up: number; apply: (c: number) => void }[] = [];
+    const share = (percent: number, apply: (c: number) => void) => {
+      const exact = (parentCents * percent) / 100;
+      const cents = Math.round(exact);
+      apply(cents);
+      shares.push({ cents, up: cents - exact, apply });
+    };
+    for (const g of kids) share(g.percent, (c) => groupCents.set(g.key, c));
+    let fixed = 0;
+    lines.forEach((l, i) => {
+      if ((l.groupKey ?? null) !== parentKey) return;
+      if (l.percent == null) fixed += Math.round(l.limit * 100);
+      else if (parentKey !== null) share(l.percent, (c) => lineCents.set(i, c));
+    });
+    const excess = shares.reduce((t, x) => t + x.cents, 0) + fixed - parentCents;
+    if (excess > 0 && excess <= shares.length) {
+      // One cent each from the shares rounding pushed up the most, so none moves by more than a cent.
+      for (const x of [...shares].filter((c) => c.cents > 0).sort((a, b) => b.up - a.up).slice(0, excess)) x.apply(x.cents - 1);
+    }
+    for (const g of kids) seen.add(g.key);
+    for (const g of kids) settle(g.key, groupCents.get(g.key) ?? 0, seen);
   };
+  settle(null, Math.round(income * 100), new Set());
+  const amountOf = (g: TreeGroupInput) => (groupCents.get(g.key) ?? 0) / 100;
   const resolvedGroups: ResolvedGroup[] = groups.map((g) => ({ ...g, amount: depthOf(g) > 1 ? 0 : amountOf(g) }));
 
   const seenCats = new Map<string, string>();
-  const resolvedLines = lines.map((l) => {
+  const resolvedLines = lines.map((l, i) => {
     const k = categoryKey(l.category);
     const first = seenCats.get(k);
     if (first) errors.push(`"${first}" appears twice`);
@@ -106,7 +130,7 @@ export function resolveTree<L extends TreeLineInput>(
       return l;
     }
     if (!(l.percent >= 0 && l.percent <= 100)) errors.push(`"${l.category}" must be between 0% and 100%`);
-    return { ...l, limit: round2(((amounts.get(parent.key) ?? amountOf(parent)) * l.percent) / 100) };
+    return { ...l, limit: (lineCents.get(i) ?? 0) / 100 };
   });
 
   for (const g of resolvedGroups) {
@@ -313,12 +337,29 @@ export function flatToTree<L extends { category: string; limit: number; tier: Ti
     groups.push({ key, parentKey: null, name, percent, payFirst: false });
     for (const l of mine) out.push({ ...l, groupKey: key, percent: null });
   }
-  return { groups, lines: out };
+  return { groups: trimRoundingOvershoot(groups), lines: out };
+}
+
+/**
+ * Rounding each share up to the stored precision can push main categories a hair past 100% (a plan that
+ * spends all of its income: 100.000002%). Take that sliver back from the largest one. A real overshoot,
+ * more than rounding could explain, is left alone so the plan is still refused.
+ */
+function trimRoundingOvershoot(groups: TreeGroupInput[]): TreeGroupInput[] {
+  const tops = groups.filter((g) => !g.parentKey);
+  if (!tops.length) return groups;
+  const sum = Math.round(tops.reduce((s, g) => s + g.percent, 0) * 1e6) / 1e6;
+  const over = sum - 100;
+  if (over <= 0 || over > 1e-4) return groups;
+  const big = tops.reduce((a, b) => (b.percent > a.percent ? b : a));
+  return groups.map((g) => (g === big ? { ...g, percent: Math.round((g.percent - over) * 1e6) / 1e6 } : g));
 }
 
 /**
  * When income moves, the main categories move with it but fixed amounts inside them don't. This raises a main
- * category just enough to hold the fixed amounts in it (and in its subcategories), never lowering one.
+ * category just enough to hold the fixed amounts in it (and in its subcategories), never lowering one. If a
+ * main category can't grow any more (it already has all of the income), a subcategory that is still too small
+ * takes more of its own main category instead, as far as the room there allows.
  * Returns the names it raised.
  */
 export function growToHoldFixed(
@@ -326,14 +367,21 @@ export function growToHoldFixed(
   groups: TreeGroupInput[],
   lines: Pick<TreeLineInput, "groupKey" | "percent" | "limit">[]
 ): { groups: TreeGroupInput[]; raised: string[] } {
+  let cur = groups;
+  const raised: string[] = [];
+  const note = (name: string) => {
+    if (!raised.includes(name)) raised.push(name);
+  };
   const share = (key: string) =>
-    groups.filter((g) => g.parentKey === key).reduce((s, g) => s + g.percent, 0) +
+    cur.filter((g) => g.parentKey === key).reduce((s, g) => s + g.percent, 0) +
     lines.filter((l) => l.groupKey === key && l.percent != null).reduce((s, l) => s + (l.percent ?? 0), 0);
+  const fixedIn = (key: string) => lines.filter((l) => l.groupKey === key && l.percent == null).reduce((s, l) => s + l.limit, 0);
+  /** The amount this group has to have to hold the fixed amounts in it and in what is inside it. */
   const need = (g: TreeGroupInput): number => {
-    const fixed = lines.filter((l) => l.groupKey === g.key && l.percent == null).reduce((s, l) => s + l.limit, 0);
+    const fixed = fixedIn(g.key);
     const room = 1 - share(g.key) / 100;
     const own = fixed > 0 ? (room > 1e-9 ? fixed / room : Infinity) : 0;
-    const subs = groups
+    const subs = cur
       .filter((c) => c.parentKey === g.key)
       .map((c) => {
         const n = need(c);
@@ -341,15 +389,75 @@ export function growToHoldFixed(
       });
     return Math.max(own, ...subs);
   };
-  const raised: string[] = [];
-  const out = groups.map((g) => {
-    if (g.parentKey || income <= 0) return g;
+  const amountOf = (g: TreeGroupInput): number => {
+    const parent = g.parentKey ? cur.find((p) => p.key === g.parentKey) : undefined;
+    return ((parent ? amountOf(parent) : income) * g.percent) / 100;
+  };
+  const set = (g: TreeGroupInput, percent: number) => {
+    cur = cur.map((x) => (x.key === g.key ? { ...x, percent } : x));
+    note(g.name);
+  };
+  if (income <= 0) return { groups, raised };
+
+  for (const g of groups.filter((x) => !x.parentKey)) {
     const n = need(g);
-    if (!Number.isFinite(n) || n <= 0) return g;
-    const wanted = Math.min(100, Math.ceil(((n / income) * 100) * 1e6) / 1e6);
-    if (wanted <= g.percent + 1e-9) return g;
-    raised.push(g.name);
-    return { ...g, percent: wanted };
-  });
-  return { groups: out, raised };
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const wanted = Math.min(100, Math.ceil((n / income) * 100 * 1e6) / 1e6);
+    if (wanted > g.percent + 1e-9) set(g, wanted);
+  }
+
+  // A subcategory still short of its own fixed amounts takes more of its main category, where there is room.
+  for (const g of groups.filter((x) => x.parentKey)) {
+    const now = cur.find((x) => x.key === g.key)!;
+    const parent = cur.find((x) => x.key === g.parentKey);
+    if (!parent) continue;
+    const n = need(now);
+    const parentAmount = amountOf(parent);
+    if (!Number.isFinite(n) || n <= amountOf(now) + 0.005 || parentAmount <= 0) continue;
+    const wanted = Math.ceil((n / parentAmount) * 100 * 1e6) / 1e6;
+    const free = 100 - share(parent.key) - (fixedIn(parent.key) / parentAmount) * 100;
+    // Only when the room covers all of it: taking part of a neighbour's share still wouldn't make it fit.
+    if (wanted > now.percent + 1e-9 && wanted - now.percent <= Math.max(0, free) + 1e-6) set(now, wanted);
+  }
+  return { groups: trimRoundingOvershoot(cur), raised };
+}
+
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/**
+ * "Shrink/Grow to fit": resize ONE group to `amount`, and nothing else. What is inside keeps its exact
+ * amounts, so the shares of those are worked out again against the new size (fixed amounts stay fixed), and
+ * anything outside the group is not touched. Returns the new percents by group key and by line index, or null
+ * when there is nothing to take a share of (no income, or a zero amount).
+ */
+export function fitGroupOnly<L extends TreeLineInput>(
+  income: number,
+  groups: TreeGroupInput[],
+  lines: L[],
+  key: string,
+  amount: number
+): { groups: Map<string, number>; lines: Map<number, number> } | null {
+  const resolved = resolveTree(income, groups, lines);
+  const g = resolved.groups.find((x) => x.key === key);
+  if (!g) return null;
+  const base = g.parentKey ? (resolved.groups.find((x) => x.key === g.parentKey)?.amount ?? 0) : income;
+  if (base <= 0 || !(amount > 0)) return null;
+
+  const percent = round6(Math.min(100, (amount / base) * 100));
+  const size = (base * percent) / 100; // what it really comes to once rounded
+  const inside: { kind: "g" | "l"; at: string | number; amount: number; share: number }[] = [
+    ...resolved.groups.filter((c) => c.parentKey === key).map((c) => ({ kind: "g" as const, at: c.key, amount: c.amount, share: 0 })),
+    ...lines.flatMap((l, i) => (l.groupKey === key && l.percent != null ? [{ kind: "l" as const, at: i, amount: resolved.lines[i].limit, share: 0 }] : [])),
+  ];
+  for (const x of inside) x.share = round6(Math.min(100, (x.amount / size) * 100));
+  // Rounding can leave the shares a hair over 100%: take that off the largest one.
+  const over = round6(inside.reduce((t, x) => t + x.share, 0) - 100);
+  if (over > 0 && inside.length) {
+    const biggest = inside.reduce((m, x) => (x.share > m.share ? x : m));
+    biggest.share = round6(biggest.share - over);
+  }
+  const outGroups = new Map<string, number>([[key, percent]]);
+  const outLines = new Map<number, number>();
+  for (const x of inside) (x.kind === "g" ? outGroups.set(x.at as string, x.share) : outLines.set(x.at as number, x.share));
+  return { groups: outGroups, lines: outLines };
 }

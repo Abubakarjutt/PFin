@@ -249,4 +249,45 @@ describe("growToHoldFixed", () => {
     // Food is half of Living and must hold 200, so Living needs 400 = 40%.
     expect(out.groups.find((x) => x.name === "Living")!.percent).toBeCloseTo(40, 4);
   });
+
+  it("a subcategory grows inside a main category that can't grow, when its neighbours leave room", () => {
+    // Living already has all the income. Food (40% of it) must hold a fixed 500, which at the new
+    // income of 1000 is 50%: it takes the 10% that Transport leaves free.
+    const groups = [g("l", null, "Living", 100), g("f", "l", "Food", 40), g("t", "l", "Transport", 30)];
+    const out = growToHoldFixed(1000, groups, [fixed("Groceries", "f", 500)]);
+    expect(out.groups.find((x) => x.name === "Food")!.percent).toBeCloseTo(50, 4);
+    expect(out.groups.find((x) => x.name === "Transport")!.percent).toBe(30);
+    expect(out.raised).toEqual(["Food"]);
+  });
+
+  it("a subcategory is left alone when the room still wouldn't make it fit (and growing twice changes nothing)", () => {
+    const groups = [g("l", null, "Living", 100), g("f", "l", "Food", 40), g("t", "l", "Transport", 59.999998)];
+    const once = growToHoldFixed(1000, groups, [fixed("Groceries", "f", 900)]);
+    expect(once.groups.find((x) => x.name === "Food")!.percent).toBe(40);
+    expect(growToHoldFixed(1000, once.groups, [fixed("Groceries", "f", 900)]).groups).toEqual(once.groups);
+  });
+});
+
+describe("a flat plan that spends all of its income", () => {
+  it("converts to main categories that don't add up to more than 100%", () => {
+    // Rounding each share up used to give 100.000002%, which the plan then refused.
+    const flat = [
+      { category: "Groceries", limit: 4808, tier: "DISCRETIONARY" as const },
+      { category: "Charity", limit: 23999.96, tier: "ESSENTIAL" as const },
+      { category: "Rent & Mortgage", limit: 71432.67, tier: "DISCRETIONARY" as const },
+      { category: "Car Wash", limit: 70576.49, tier: "ESSENTIAL" as const },
+      { category: "Internet & Phone", limit: 56065.82, tier: "FLEXIBLE" as const },
+      { category: "Pet Care", limit: 20925.35, tier: "FLEXIBLE" as const },
+      { category: "Software & Subscriptions", limit: 69477.2, tier: "ESSENTIAL" as const },
+      { category: "Gym", limit: 38802.26, tier: "DISCRETIONARY" as const },
+      { category: "Coffee", limit: 58735.95, tier: "ESSENTIAL" as const },
+      { category: "Travel", limit: 21745.92, tier: "ESSENTIAL" as const },
+    ];
+    const income = flat.reduce((s, l) => s + l.limit, 0);
+    const tree = flatToTree(income, flat);
+    expect(tree.groups.reduce((s, x) => s + x.percent, 0)).toBeLessThanOrEqual(100);
+    const res = resolveTree(income, tree.groups, tree.lines);
+    expect(res.errors).toEqual([]);
+    for (const l of flat) expect(res.lines.find((x) => x.category === l.category)!.limit).toBe(l.limit);
+  });
 });

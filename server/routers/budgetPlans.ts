@@ -549,8 +549,10 @@ export const budgetPlansRouter = createTRPCRouter({
     }
     await ctx.db.$transaction(async (tx) => {
       await splitFlatPlan(tx, draft.id); // a plan going live always has the percentage layout
-      await tx.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
-      await tx.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } });
+      // Claim the draft first: if another confirm already took it, this one stops and changes nothing.
+      const claimed = await tx.budgetPlan.updateMany({ where: { id: draft.id, status: "DRAFT" }, data: { status: "ACTIVE" } });
+      if (!claimed.count) throw new TRPCError({ code: "CONFLICT", message: "This plan was already confirmed." });
+      await tx.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE", id: { not: draft.id } }, data: { status: "ARCHIVED" } });
     });
     return { success: true };
   }),
@@ -739,7 +741,9 @@ export const budgetPlansRouter = createTRPCRouter({
       }
 
       await ctx.db.$transaction(async (tx) => {
-        await tx.budgetPlan.update({ where: { id: active.id }, data: { status: "ARCHIVED" } });
+        // Only the call that finds this plan still live may replace it; a second one at the same time is stopped.
+        const retired = await tx.budgetPlan.updateMany({ where: { id: active.id, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
+        if (!retired.count) throw new TRPCError({ code: "CONFLICT", message: "This plan was already moved on to the new month." });
         const plan = await tx.budgetPlan.create({
           data: {
             organisationId: ctx.organisationId,

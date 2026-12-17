@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePfCategories } from "@/app/(app)/pf/transactions/_components/category-picker";
-import { resolveTree } from "@/server/services/budget-tree";
+import { fitGroupOnly, resolveTree } from "@/server/services/budget-tree";
 import { CARD_SHADOW, COLORS, textTone, TIER_LABEL, type Draft, type Tier } from "./types";
 import { isControl } from "./tree-view";
 import { CategoryField } from "./category-field";
@@ -128,21 +128,22 @@ export function TreeDraftEditor({
   const discardDraft = trpc.budgetPlans.discardDraft.useMutation({ onSuccess: onChanged, onError: (e) => toast.error(e.message) });
 
   // The same maths the server uses, run as the user types so every amount is live.
-  const resolved = useMemo(
-    () =>
-      resolveTree(
-        num(income),
-        groups.map((g) => ({ key: g.key, parentKey: g.parentKey, name: g.name.trim() || "Unnamed", percent: num(g.percent), payFirst: g.payFirst })),
-        lines.map((l) => ({
-          category: l.category.trim() || `(line ${l.key})`,
-          groupKey: l.groupKey,
-          percent: l.percent === "" ? null : num(l.percent),
-          limit: num(l.limit),
-          tier: l.tier,
-        }))
-      ),
-    [income, groups, lines]
+  const treeGroups = useMemo(
+    () => groups.map((g) => ({ key: g.key, parentKey: g.parentKey, name: g.name.trim() || "Unnamed", percent: num(g.percent), payFirst: g.payFirst })),
+    [groups]
   );
+  const treeLines = useMemo(
+    () =>
+      lines.map((l) => ({
+        category: l.category.trim() || `(line ${l.key})`,
+        groupKey: l.groupKey,
+        percent: l.percent === "" ? null : num(l.percent),
+        limit: num(l.limit),
+        tier: l.tier,
+      })),
+    [lines]
+  );
+  const resolved = useMemo(() => resolveTree(num(income), treeGroups, treeLines), [income, treeGroups, treeLines]);
   const amountOf = (key: string) => resolved.groups.find((g) => g.key === key)?.amount ?? 0;
   const limitOf = (i: number) => resolved.lines[i]?.limit ?? 0;
 
@@ -163,24 +164,10 @@ export function TreeDraftEditor({
    * percentages are worked out again against the new size. Rounded down, so they never add up to more.
    */
   const resizeGroupOnly = (g: G, amount: number) => {
-    const base = baseOf(g.parentKey);
-    if (base <= 0 || amount <= 0) return;
-    const percent = round4(Math.min(100, (amount / base) * 100));
-    const size = (base * percent) / 100; // what it really comes to after rounding
-    // Everything inside that is held as a share (fixed amounts stay fixed), with the amount it must keep.
-    const inside: { id: string; kind: "g" | "l"; amount: number; share: number }[] = [
-      ...resolved.groups.filter((c) => c.parentKey === g.key).map((c) => ({ id: c.key, kind: "g" as const, amount: c.amount, share: 0 })),
-      ...lines.flatMap((l, i) => (l.groupKey === g.key && l.percent !== "" ? [{ id: l.key, kind: "l" as const, amount: limitOf(i), share: 0 }] : [])),
-    ];
-    for (const x of inside) x.share = round4(Math.min(100, (x.amount / size) * 100));
-    // Rounding can leave the shares a hair over 100%: take that off the largest one.
-    const over = round4(inside.reduce((t, x) => t + x.share, 0) - 100);
-    if (over > 0) inside.reduce((m, x) => (x.share > m.share ? x : m)).share = round4(inside.reduce((m, x) => (x.share > m.share ? x : m)).share - over);
-    const shareOf = (kind: "g" | "l", id: string) => inside.find((x) => x.kind === kind && x.id === id)?.share;
-    setGroups((gs) =>
-      gs.map((x) => (x.key === g.key ? { ...x, percent: String(percent) } : shareOf("g", x.key) !== undefined ? { ...x, percent: String(shareOf("g", x.key)) } : x))
-    );
-    setLines((ls) => ls.map((l) => (shareOf("l", l.key) !== undefined ? { ...l, percent: String(shareOf("l", l.key)) } : l)));
+    const fit = fitGroupOnly(num(income), treeGroups, treeLines, g.key, amount);
+    if (!fit) return;
+    setGroups((gs) => gs.map((x) => (fit.groups.has(x.key) ? { ...x, percent: String(fit.groups.get(x.key)) } : x)));
+    setLines((ls) => ls.map((l, i) => (fit.lines.has(i) ? { ...l, percent: String(fit.lines.get(i)) } : l)));
   };
 
   // A spending category can be tracked in one place only, or its transactions would count twice.
