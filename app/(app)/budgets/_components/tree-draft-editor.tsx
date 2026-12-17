@@ -181,6 +181,29 @@ export function TreeDraftEditor({
     setLines((ls) => ls.map((l) => (shareOf("l", l.key) !== undefined ? { ...l, percent: String(shareOf("l", l.key)) } : l)));
   };
 
+  // A spending category can be tracked in one place only, or its transactions would count twice.
+  const catKey = (c: string) => c.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const dupes = useMemo(() => {
+    const by = new Map<string, number[]>();
+    lines.forEach((l, i) => {
+      const k = catKey(l.category);
+      if (k) by.set(k, [...(by.get(k) ?? []), i]);
+    });
+    return [...by.entries()].filter(([, at]) => at.length > 1);
+  }, [lines]);
+  const dupeKeys = new Set(dupes.map(([k]) => k));
+  const isDupe = (l: L) => dupeKeys.has(catKey(l.category));
+  const whereIs = (l: L) => groups.find((g) => g.key === l.groupKey)?.name || "no category";
+  /** Keep the row at `keep`, dropping the others; with `addUp`, it takes on their amounts too. */
+  const resolveDupe = (at: number[], keep: number, addUp: boolean) => {
+    const total = at.reduce((t, i) => t + limitOf(i), 0);
+    const keepKey = lines[keep].key;
+    const goneKeys = new Set(at.filter((i) => i !== keep).map((i) => lines[i].key));
+    setLines((ls) =>
+      ls.filter((l) => !goneKeys.has(l.key)).map((l) => (addUp && l.key === keepKey ? { ...l, percent: "", limit: String(round2(total)) } : l))
+    );
+  };
+
   const buckets = groups.filter((g) => !g.parentKey);
   const bucketTotal = buckets.reduce((s, g) => s + num(g.percent), 0);
   const setAside = buckets.filter((g) => g.payFirst).reduce((s, g) => s + amountOf(g.key), 0);
@@ -276,6 +299,8 @@ export function TreeDraftEditor({
       <div key={l.key} className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
         <Input
           aria-label="Subcategory"
+          aria-invalid={isDupe(l) || undefined}
+          style={isDupe(l) ? { borderColor: textTone(COLORS.red) } : undefined}
           list="tree-categories"
           placeholder="Category to track"
           value={l.category}
@@ -450,9 +475,28 @@ export function TreeDraftEditor({
         <Plus className="mr-1 h-4 w-4" /> Add a main category
       </Button>
 
+      {dupes.map(([k, at]) => (
+        <div key={k} className="space-y-2 rounded-2xl border p-4 text-sm" style={{ borderColor: textTone(COLORS.red) }} role="alert">
+          <p>
+            <strong>{lines[at[0]].category.trim()}</strong> is tracked {at.length} times: {at.map((i) => `${whereIs(lines[i])} (${fmt(limitOf(i))})`).join(", ")}. A spending category can only be
+            tracked once, or its transactions would count twice. Nothing you entered is lost until you choose.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => resolveDupe(at, at[0], true)}>
+              Add them together in {whereIs(lines[at[0]])} ({fmt(at.reduce((t, i) => t + limitOf(i), 0))})
+            </Button>
+            {at.map((i) => (
+              <Button key={lines[i].key} size="sm" variant="ghost" onClick={() => resolveDupe(at, i, false)}>
+                Keep only the one in {whereIs(lines[i])} ({fmt(limitOf(i))})
+              </Button>
+            ))}
+          </div>
+        </div>
+      ))}
+
       {(resolved.errors.length > 0 || resolved.incomplete.length > 0 || blank) && (
         <ul className="space-y-1 text-sm" aria-live="polite">
-          {resolved.errors.map((e) => (
+          {resolved.errors.filter((e) => !dupeKeys.has(catKey(e.match(/^"(.*)" appears twice$/)?.[1] ?? ""))).map((e) => (
             <li key={e} style={{ color: textTone(COLORS.red) }}>{e}</li>
           ))}
           {resolved.incomplete.map((e) => (
