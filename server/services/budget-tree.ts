@@ -309,7 +309,7 @@ export function flatToTree<L extends { category: string; limit: number; tier: Ti
     if (!mine.length) continue;
     const total = mine.reduce((s, l) => s + l.limit, 0);
     const key = `tier-${tier}`;
-    const percent = income > 0 ? Math.min(100, Math.ceil((total / income) * 100 * 1e4) / 1e4) : 0;
+    const percent = income > 0 ? Math.min(100, Math.ceil((total / income) * 100 * 1e6) / 1e6) : 0;
     groups.push({ key, parentKey: null, name, percent, payFirst: false });
     for (const l of mine) out.push({ ...l, groupKey: key, percent: null });
   }

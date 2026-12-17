@@ -34,7 +34,7 @@ const toLines = (d: Draft): L[] =>
     maxPerWeek: l.maxPerWeek == null ? "" : String(l.maxPerWeek),
   }));
 
-const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
+const round4 = (n: number) => Math.round(n * 1e6) / 1e6; // stored to six decimals, so typed amounts come back exact
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
@@ -154,7 +154,32 @@ export function TreeDraftEditor({
   const contentsOf = (key: string) =>
     resolved.groups.filter((g) => g.parentKey === key).reduce((s, g) => s + g.amount, 0) +
     lines.reduce((s, l, i) => (l.groupKey === key ? s + limitOf(i) : s), 0);
+  // Typing an amount into a row resizes it, and everything inside follows (their shares stay the same).
   const fitGroupTo = (g: G, amount: number) => patchGroup(g.key, { percent: groupPercentFor(g, amount) });
+  /**
+   * "Shrink/Grow to fit": resize only this group. What is inside keeps its exact amounts, so their
+   * percentages are worked out again against the new size. Rounded down, so they never add up to more.
+   */
+  const resizeGroupOnly = (g: G, amount: number) => {
+    const base = baseOf(g.parentKey);
+    if (base <= 0 || amount <= 0) return;
+    const percent = round4(Math.min(100, (amount / base) * 100));
+    const size = (base * percent) / 100; // what it really comes to after rounding
+    // Everything inside that is held as a share (fixed amounts stay fixed), with the amount it must keep.
+    const inside: { id: string; kind: "g" | "l"; amount: number; share: number }[] = [
+      ...resolved.groups.filter((c) => c.parentKey === g.key).map((c) => ({ id: c.key, kind: "g" as const, amount: c.amount, share: 0 })),
+      ...lines.flatMap((l, i) => (l.groupKey === g.key && l.percent !== "" ? [{ id: l.key, kind: "l" as const, amount: limitOf(i), share: 0 }] : [])),
+    ];
+    for (const x of inside) x.share = round4(Math.min(100, (x.amount / size) * 100));
+    // Rounding can leave the shares a hair over 100%: take that off the largest one.
+    const over = round4(inside.reduce((t, x) => t + x.share, 0) - 100);
+    if (over > 0) inside.reduce((m, x) => (x.share > m.share ? x : m)).share = round4(inside.reduce((m, x) => (x.share > m.share ? x : m)).share - over);
+    const shareOf = (kind: "g" | "l", id: string) => inside.find((x) => x.kind === kind && x.id === id)?.share;
+    setGroups((gs) =>
+      gs.map((x) => (x.key === g.key ? { ...x, percent: String(percent) } : shareOf("g", x.key) !== undefined ? { ...x, percent: String(shareOf("g", x.key)) } : x))
+    );
+    setLines((ls) => ls.map((l) => (shareOf("l", l.key) !== undefined ? { ...l, percent: String(shareOf("l", l.key)) } : l)));
+  };
 
   const buckets = groups.filter((g) => !g.parentKey);
   const bucketTotal = buckets.reduce((s, g) => s + num(g.percent), 0);
@@ -183,7 +208,7 @@ export function TreeDraftEditor({
     const total = amountOf(g.key);
     const contents = contentsOf(g.key);
     const diff = round2(total - contents);
-    if (Math.abs(diff) < 0.01 || contents <= 0) return null;
+    if (Math.abs(diff) < 0.5 || contents <= 0) return null; // under half a unit is just rounding
     const over = diff < 0;
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={over ? { color: textTone(COLORS.red) } : undefined}>
@@ -196,7 +221,7 @@ export function TreeDraftEditor({
           type="button"
           className="hover:bg-muted focus-visible:ring-ring rounded-md border px-2 py-0.5 font-medium outline-none focus-visible:ring-2"
           style={{ color: "inherit" }}
-          onClick={() => fitGroupTo(g, contents)}
+          onClick={() => resizeGroupOnly(g, contents)}
         >
           {over ? `Grow ${g.name || "it"} to fit` : `Shrink ${g.name || "it"} to fit`}
         </button>

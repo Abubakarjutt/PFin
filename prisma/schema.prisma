@@ -647,7 +647,7 @@ model BudgetPlanLine {
   groupId     String?
   group       BudgetPlanGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   /// Share of its group's amount; limitAmount is worked out from it. Null: a fixed amount.
-  percent     Decimal?         @db.Decimal(7, 4)
+  percent     Decimal?         @db.Decimal(9, 6)
 
   @@index([planId])
   @@index([groupId])
@@ -665,7 +665,7 @@ model BudgetPlanGroup {
   children  BudgetPlanGroup[] @relation("BudgetPlanGroupTree")
   name      String
   /// Share of the parent's amount (of expected income, for a bucket).
-  percent   Decimal           @db.Decimal(7, 4)
+  percent   Decimal           @db.Decimal(9, 6)
   /// Set aside on payday, before the rest of the month is spent.
   payFirst  Boolean           @default(false)
   sortOrder Int               @default(0)
