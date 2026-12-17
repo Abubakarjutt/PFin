@@ -34,6 +34,74 @@ const toLines = (d: Draft): L[] =>
     maxPerWeek: l.maxPerWeek == null ? "" : String(l.maxPerWeek),
   }));
 
+const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * A share and the amount it comes to, side by side. Typing in either one works out the other, and
+ * whichever you are typing in is left exactly as typed until you leave it.
+ */
+function ShareFields({
+  percent,
+  amount,
+  onPercent,
+  onAmount,
+  canAmount = true,
+  label,
+}: {
+  percent: string;
+  amount: number;
+  onPercent: (v: string) => void;
+  onAmount: (v: number) => void;
+  /** False when there is nothing to take a share of yet (a zero parent). */
+  canAmount?: boolean;
+  label: string;
+}) {
+  const [typing, setTyping] = useState<{ field: "p" | "a"; text: string } | null>(null);
+  return (
+    <>
+      <label className="relative">
+        <span className="sr-only">{label}: percent</span>
+        <Input
+          className="pr-6 text-right"
+          type="number"
+          min="0"
+          max="100"
+          step="any"
+          placeholder="0"
+          value={typing?.field === "p" ? typing.text : percent}
+          onFocus={() => setTyping({ field: "p", text: percent })}
+          onBlur={() => setTyping(null)}
+          onChange={(e) => {
+            setTyping({ field: "p", text: e.target.value });
+            onPercent(e.target.value);
+          }}
+        />
+        <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
+      </label>
+      <label>
+        <span className="sr-only">{label}: amount</span>
+        <Input
+          className="num text-right"
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          disabled={!canAmount}
+          title={canAmount ? undefined : "Give what this sits in an amount first"}
+          value={typing?.field === "a" ? typing.text : amount ? String(round2(amount)) : ""}
+          onFocus={() => setTyping({ field: "a", text: amount ? String(round2(amount)) : "" })}
+          onBlur={() => setTyping(null)}
+          onChange={(e) => {
+            setTyping({ field: "a", text: e.target.value });
+            if (e.target.value !== "") onAmount(Math.max(0, parseFloat(e.target.value) || 0));
+          }}
+        />
+      </label>
+    </>
+  );
+}
+
 /** Edits a plan split into buckets (percent of income), categories and tracked lines. */
 export function TreeDraftEditor({
   draft,
@@ -76,6 +144,18 @@ export function TreeDraftEditor({
   const amountOf = (key: string) => resolved.groups.find((g) => g.key === key)?.amount ?? 0;
   const limitOf = (i: number) => resolved.lines[i]?.limit ?? 0;
 
+  // The amount a group or line is a share of: income for a main category, otherwise what it sits in.
+  const baseOf = (groupKey: string | null) => (groupKey ? amountOf(groupKey) : num(income));
+  const groupPercentFor = (g: G, amount: number) => {
+    const base = baseOf(g.parentKey);
+    return base > 0 ? String(round4(Math.min(100, (amount / base) * 100))) : g.percent;
+  };
+  /** What a group's contents add up to, so a gap or an overshoot can be shown and fixed. */
+  const contentsOf = (key: string) =>
+    resolved.groups.filter((g) => g.parentKey === key).reduce((s, g) => s + g.amount, 0) +
+    lines.reduce((s, l, i) => (l.groupKey === key ? s + limitOf(i) : s), 0);
+  const fitGroupTo = (g: G, amount: number) => patchGroup(g.key, { percent: groupPercentFor(g, amount) });
+
   const buckets = groups.filter((g) => !g.parentKey);
   const bucketTotal = buckets.reduce((s, g) => s + num(g.percent), 0);
   const setAside = buckets.filter((g) => g.payFirst).reduce((s, g) => s + amountOf(g.key), 0);
@@ -97,6 +177,31 @@ export function TreeDraftEditor({
   const addLine = (groupKey: string) => {
     setLines((ls) => [...ls, { key: newKey(), category: "", groupKey, percent: "", limit: "", tier: "FLEXIBLE", rationale: "", maxPerWeek: "" }]);
     setOpen((o) => ({ ...o, [groupKey]: true }));
+  };
+  /** What is left unassigned inside a group, or by how much its contents overshoot it, with a one-click fix. */
+  const gap = (g: G) => {
+    const total = amountOf(g.key);
+    const contents = contentsOf(g.key);
+    const diff = round2(total - contents);
+    if (Math.abs(diff) < 0.01 || contents <= 0) return null;
+    const over = diff < 0;
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={over ? { color: textTone(COLORS.red) } : undefined}>
+        <span className={over ? "" : "text-muted-foreground"}>
+          {over
+            ? `What's inside adds up to ${fmt(contents)}, which is ${fmt(-diff)} more than ${g.name || "this"} has.`
+            : `${fmt(diff)} (${pct((diff / total) * 100)}) of ${g.name || "this"} isn't assigned to anything yet.`}
+        </span>
+        <button
+          type="button"
+          className="hover:bg-muted focus-visible:ring-ring rounded-md border px-2 py-0.5 font-medium outline-none focus-visible:ring-2"
+          style={{ color: "inherit" }}
+          onClick={() => fitGroupTo(g, contents)}
+        >
+          {over ? `Grow ${g.name || "it"} to fit` : `Shrink ${g.name || "it"} to fit`}
+        </button>
+      </div>
+    );
   };
   const toggleButton = (key: string, name: string) => (
     <button
@@ -142,7 +247,6 @@ export function TreeDraftEditor({
 
   const renderLine = (l: L) => {
     const i = lines.findIndex((x) => x.key === l.key);
-    const fixed = l.percent === "";
     return (
       <div key={l.key} className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
         <Input
@@ -152,28 +256,18 @@ export function TreeDraftEditor({
           value={l.category}
           onChange={(e) => patchLine(l.key, { category: e.target.value })}
         />
-        <label className="relative">
-          <span className="sr-only">Percent of its group</span>
-          <Input
-            className="pr-6 text-right"
-            type="number"
-            min="0"
-            max="100"
-            step="0.1"
-            placeholder="—"
-            value={l.percent}
-            onChange={(e) => patchLine(l.key, { percent: e.target.value })}
-          />
-          <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
-        </label>
-        <Input
-          aria-label={fixed ? "Fixed amount" : "Amount from the percentage"}
-          className="num text-right"
-          type="number"
-          min="0"
-          step="0.01"
-          value={fixed ? l.limit : String(limitOf(i))}
-          onChange={(e) => patchLine(l.key, { percent: "", limit: e.target.value })}
+        <ShareFields
+          label={l.category || "Tracked category"}
+          percent={l.percent !== "" ? l.percent : baseOf(l.groupKey) > 0 ? String(round4((limitOf(i) / baseOf(l.groupKey)) * 100)) : ""}
+          amount={limitOf(i)}
+          canAmount
+          onPercent={(v) => patchLine(l.key, { percent: v })}
+          onAmount={(a) => {
+            const base = baseOf(l.groupKey);
+            // Held as a share of its group, so it follows when the group changes.
+            if (base > 0) patchLine(l.key, { percent: String(round4(Math.min(100, (a / base) * 100))) });
+            else patchLine(l.key, { percent: "", limit: String(a) });
+          }}
         />
         <div className="hidden sm:block">
           <Select value={l.tier} onValueChange={(v) => patchLine(l.key, { tier: v as Tier })}>
@@ -202,12 +296,14 @@ export function TreeDraftEditor({
         {toggleButton(c.key, c.name)}
         <div className="grid min-w-0 flex-1 grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
           <Input aria-label="Category name" className="font-medium" placeholder="Category, e.g. Food" value={c.name} onChange={(e) => patchGroup(c.key, { name: e.target.value })} />
-          <label className="relative">
-            <span className="sr-only">Percent of the main category</span>
-            <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={c.percent} onChange={(e) => patchGroup(c.key, { percent: e.target.value })} />
-            <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
-          </label>
-          <p className="num px-1 text-right text-sm">{fmt(amountOf(c.key))}</p>
+          <ShareFields
+            label={c.name || "Subcategory"}
+            percent={c.percent}
+            amount={amountOf(c.key)}
+            canAmount={baseOf(c.parentKey) > 0}
+            onPercent={(v) => patchGroup(c.key, { percent: v })}
+            onAmount={(a) => fitGroupTo(c, a)}
+          />
           <span className="text-muted-foreground hidden text-xs sm:block">
             {lines.filter((l) => l.groupKey === c.key).length} tracked
           </span>
@@ -219,6 +315,7 @@ export function TreeDraftEditor({
       {open[c.key] && (
         <div className="space-y-2 pl-10">
           {lines.filter((l) => l.groupKey === c.key).map(renderLine)}
+          {gap(c)}
           <Button variant="ghost" size="sm" onClick={() => addLine(c.key)}>
             <Plus className="mr-1 h-3.5 w-3.5" /> Track a spending category
           </Button>
@@ -275,12 +372,14 @@ export function TreeDraftEditor({
               <div className="pt-0">{toggleButton(b.key, b.name)}</div>
               <div className="grid min-w-0 flex-1 grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
                 <Input aria-label="Main category name" className="font-serif text-base" placeholder="Main category, e.g. Living" value={b.name} onChange={(e) => patchGroup(b.key, { name: e.target.value })} />
-                <label className="relative">
-                  <span className="sr-only">Percent of income</span>
-                  <Input className="pr-6 text-right" type="number" min="0" max="100" step="0.1" value={b.percent} onChange={(e) => patchGroup(b.key, { percent: e.target.value })} />
-                  <span className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs">%</span>
-                </label>
-                <p className="num px-1 text-right text-sm font-medium">{fmt(amountOf(b.key))}</p>
+                <ShareFields
+                  label={b.name || "Main category"}
+                  percent={b.percent}
+                  amount={amountOf(b.key)}
+                  canAmount={num(income) > 0}
+                  onPercent={(v) => patchGroup(b.key, { percent: v })}
+                  onAmount={(a) => fitGroupTo(b, a)}
+                />
                 <label className="text-muted-foreground col-span-4 flex items-center gap-1.5 text-xs sm:col-span-1">
                   <input type="checkbox" checked={b.payFirst} onChange={(e) => patchGroup(b.key, { payFirst: e.target.checked })} />
                   Set aside on payday
@@ -303,6 +402,7 @@ export function TreeDraftEditor({
               <div className="space-y-3 pl-10">
                 {cats.map(renderCategory)}
                 {direct.length > 0 && <div className="space-y-2">{direct.map(renderLine)}</div>}
+                {gap(b)}
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => addGroup(b.key)}>
                     <Plus className="mr-1 h-3.5 w-3.5" /> Add a subcategory
@@ -318,7 +418,7 @@ export function TreeDraftEditor({
       })}
 
       <p className="text-muted-foreground text-xs">
-        Rename a main category or subcategory by editing its name. A tracked spending category should match the category your transactions use, so pick it from the suggestions or type one of your own categories.
+        Type a percentage or an amount in any row and the other works itself out, and everything inside it moves with it. Rename a main category or subcategory by editing its name. A tracked spending category should match the category your transactions use, so pick it from the suggestions or type one of your own categories.
       </p>
 
       <Button variant="outline" onClick={() => addGroup(null)}>
