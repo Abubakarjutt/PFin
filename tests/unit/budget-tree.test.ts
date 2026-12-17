@@ -3,6 +3,7 @@ import { CATEGORY_NAMES } from "@/lib/categories";
 import {
   balancedTemplate,
   flatToTree,
+  growToHoldFixed,
   resolveTree,
   rollupTree,
   type TreeGroupInput,
@@ -220,5 +221,32 @@ describe("flatToTree", () => {
 
   it("leaves out types with nothing in them", () => {
     expect(flatToTree(1000, [{ category: "A", limit: 100, tier: "FLEXIBLE" }]).groups.map((g) => g.name)).toEqual(["Flexible"]);
+  });
+});
+
+describe("growToHoldFixed", () => {
+  const fixed = (c: string, groupKey: string, limit: number) => ({ category: c, groupKey, percent: null as number | null, limit });
+
+  it("raises a main category just enough to hold its fixed amounts, and never lowers one", () => {
+    const groups = [g("a", null, "Essentials", 60), g("b", null, "Flexible", 10)];
+    const out = growToHoldFixed(800, groups, [fixed("Groceries", "a", 600), fixed("Dine Out", "b", 20)]);
+    expect(out.raised).toEqual(["Essentials"]);
+    expect(out.groups.find((x) => x.name === "Essentials")!.percent).toBeCloseTo(75, 4); // 600 of 800
+    expect(out.groups.find((x) => x.name === "Flexible")!.percent).toBe(10); // 80 already holds 20
+  });
+
+  it("counts the share that percentage lines already take", () => {
+    const groups = [g("a", null, "Living", 10)];
+    const lines = [fixed("Rent", "a", 50), { category: "Food", groupKey: "a", percent: 50 as number | null, limit: 0 }];
+    // Food takes half, so the fixed 50 must fit in the other half: Living has to be 100.
+    expect(growToHoldFixed(1000, groups, lines).groups[0].percent).toBeCloseTo(10, 4);
+    expect(growToHoldFixed(100, groups, lines).groups[0].percent).toBeCloseTo(100, 4);
+  });
+
+  it("holds the fixed amounts of a subcategory through its main category", () => {
+    const groups = [g("a", null, "Living", 10), g("s", "a", "Food", 50)];
+    const out = growToHoldFixed(1000, groups, [fixed("Groceries", "s", 200)]);
+    // Food is half of Living and must hold 200, so Living needs 400 = 40%.
+    expect(out.groups.find((x) => x.name === "Living")!.percent).toBeCloseTo(40, 4);
   });
 });

@@ -17,6 +17,20 @@ beforeAll(async () => {
 const spend = (who: QaUser, merchantName: string, amount: number, category: string, date = iso(today())) =>
   who.api.statementTransactions.create({ date, description: merchantName, merchantName, amount, type: "DEBIT", category });
 
+/** A live plan the way plans were stored before the percentage layout: lines only, no groups. */
+const flatActive = (me: QaUser, income: number, savings: number, lines: [string, number, "ESSENTIAL" | "FLEXIBLE" | "DISCRETIONARY"][]) =>
+  db.budgetPlan.create({
+    data: {
+      organisationId: me.orgId,
+      periodStart: new Date(iso(today())),
+      expectedIncome: income,
+      savingsTarget: savings,
+      status: "ACTIVE",
+      source: "MANUAL",
+      lines: { create: lines.map(([category, limit, tier], i) => ({ category, limitAmount: limit, tier, sortOrder: i })) },
+    },
+  });
+
 type Draft = Awaited<ReturnType<QaUser["api"]["budgetPlans"]["startPercentPlan"]>>;
 /** A stored draft, back in the shape saveDraft takes (stored ids stand in for client keys). */
 const asSave = (d: Draft) => ({
@@ -174,19 +188,6 @@ describe("tracking every transaction through the levels", () => {
     await db.statementTransaction.update({ where: { id: t.id }, data: { isExcluded: true } });
     expect((await me.api.budgetPlans.current()).tree!.buckets[0].spent).toBe(0);
   });
-
-  it("a flat plan has no tree", async () => {
-    const me = await newUser();
-    const blank = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
-    await me.api.budgetPlans.saveDraft({
-      id: blank.id,
-      expectedIncome: 1000,
-      savingsTarget: 0,
-      lines: [{ category: "Groceries", limit: 300, tier: "ESSENTIAL" }],
-    });
-    await me.api.budgetPlans.activate({ id: blank.id });
-    expect((await me.api.budgetPlans.current()).tree).toBeNull();
-  });
 });
 
 describe("the next month and chat edits keep the structure", () => {
@@ -210,9 +211,9 @@ describe("the next month and chat edits keep the structure", () => {
   it("a carried-over leftover turns that one line into a fixed amount and leaves the rest on percentages", async () => {
     const me = await newUser();
     const d = await me.api.budgetPlans.startPercentPlan({ expectedIncome: 1000 });
-    // Leave 5% of income unplanned so the carried leftovers have room to land.
+    // Leave 10% of Food & Dining unassigned: a leftover is only carried into a category that has room for it.
     const save = asSave(d);
-    save.groups.find((g) => g.name === "Growth")!.percent = 5;
+    save.lines.find((l) => l.category === "Groceries")!.percent = 60;
     await me.api.budgetPlans.saveDraft(save);
     await me.api.budgetPlans.activate({ id: d.id });
     await me.api.pfCycles.setStart({ startDate: addDays(localToday(), -10) });
@@ -223,7 +224,8 @@ describe("the next month and chat edits keep the structure", () => {
     const lines = (await me.api.budgetPlans.current()).active!.lines;
     const cafe = lines.find((l) => l.category === "Restaurants & Cafes")!;
     expect(cafe.percent).toBeNull();
-    expect(cafe.limit).toBeGreaterThan(46.2); // 1000 × 70% × 22% × 30%, plus what was left over
+    expect(cafe.limit).toBeGreaterThan(46.2); // 1000 × 70% × 22% × 30%, plus what was left over (up to the room there)
+    expect(cafe.limit).toBeLessThanOrEqual(46.2 + 15.4 + 0.01); // never more than the 10% of Food & Dining that was free
     expect(lines.find((l) => l.category === "Rent & Mortgage")!.percent).toBe(100);
   });
 
@@ -345,19 +347,8 @@ describe("the chat adjusts categories, and only that", () => {
 
   it("a flat plan, live or draft, is converted to the percentage layout with every limit kept", async () => {
     const me = await newUser();
-    const flat = await me.api.budgetPlans.startBlank({ expectedIncome: 5000 });
-    await me.api.budgetPlans.saveDraft({
-      id: flat.id,
-      expectedIncome: 5000,
-      savingsTarget: 500,
-      lines: [
-        { category: "Groceries", limit: 600, tier: "ESSENTIAL" },
-        { category: "Restaurants & Cafes", limit: 250.5, tier: "FLEXIBLE" },
-      ],
-    });
-    await me.api.budgetPlans.activate({ id: flat.id });
-    const live = await me.api.budgetPlans.current();
-    expect(live.tree).toBeNull();
+    await flatActive(me, 5000, 500, [["Groceries", 600, "ESSENTIAL"], ["Restaurants & Cafes", 250.5, "FLEXIBLE"]]);
+    expect((await me.api.budgetPlans.current()).tree).toBeNull();
 
     const r = await me.api.budgetPlans.convertFlat();
     expect(r.converted).toBe(1);
@@ -383,30 +374,82 @@ describe("the chat adjusts categories, and only that", () => {
     expect(cur.draft!.groups).toHaveLength(1);
   });
 
-  it("an old savings target no longer blocks a split plan; it is lowered to what the limits leave", async () => {
+  it("a savings target that doesn't fit is refused with the numbers, and lowering it lets the plan start", async () => {
     const me = await newUser();
     const flat = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
     await me.api.budgetPlans.saveDraft({ id: flat.id, expectedIncome: 1000, savingsTarget: 300, lines: [{ category: "Groceries", limit: 600, tier: "ESSENTIAL" }] });
     await me.api.budgetPlans.activate({ id: flat.id });
     await me.api.budgetPlans.convertFlat();
     const d = await me.api.budgetPlans.startEdit();
-    expect(d.savingsTarget).toBe(300); // carried over, and 900 of 1000 would fit
+    expect(d.savingsTarget).toBe(300); // carried over from the flat plan, and shown in the editor
     const save = asSave(d);
-    save.groups[0].percent = 90; // 900 of 1000 for the main category
-    save.lines[0].limit = 900; // 900 + the old 300 target would be over the income
+    save.groups[0].percent = 90;
+    save.lines[0].limit = 900; // 900 + the 300 target is more than 1000
     await me.api.budgetPlans.saveDraft(save);
-    await me.api.budgetPlans.activate({ id: d.id }); // used to fail: "limits plus your savings target are more than your income"
-    const cur = await me.api.budgetPlans.current();
-    expect(cur.active!.savingsTarget).toBe(100);
+    await expect(me.api.budgetPlans.activate({ id: d.id })).rejects.toThrow(/limits \(900\) plus your savings target \(300\) come to 1200.*lower the savings target/i);
+    await me.api.budgetPlans.saveDraft({ ...save, savingsTarget: 100 });
+    await me.api.budgetPlans.activate({ id: d.id });
+    expect((await me.api.budgetPlans.current()).active!.savingsTarget).toBe(100);
   });
 
-  it("a flat plan or no plan gets a clear refusal", async () => {
+  it("a plan that goes live is split at once, from the editor, the chat panel or the old budgets", async () => {
+    const me = await newUser();
+    const d = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
+    await me.api.budgetPlans.saveDraft({ id: d.id, expectedIncome: 1000, savingsTarget: 0, lines: [{ category: "Groceries", limit: 400, tier: "ESSENTIAL" }] });
+    await me.api.budgetPlans.activate({ id: d.id });
+    const cur = await me.api.budgetPlans.current();
+    expect(cur.tree!.buckets.map((b) => b.name)).toEqual(["Essentials"]); // no convertFlat needed
+    expect(cur.active!.lines[0].limit).toBe(400);
+
+    const legacy = await newUser();
+    await legacy.api.budgets.create({ name: "Food", category: "Groceries", limitAmount: 400 });
+    await legacy.api.budgetPlans.importLegacy();
+    const imp = await legacy.api.budgetPlans.current();
+    expect(imp.tree!.buckets[0].amount).toBe(400);
+    expect((await legacy.api.budgetPlans.convertFlat()).converted).toBe(0);
+
+    const panel = await newUser();
+    await panel.api.budgetPlans.applyPanel({
+      basis: (await planForEditing(db, panel.orgId)).basis,
+      expectedIncome: 2000,
+      savingsTarget: 0,
+      lines: [{ category: "Groceries", limit: 500, tier: "ESSENTIAL" }],
+      start: true,
+    });
+    expect((await panel.api.budgetPlans.current()).tree!.buckets[0].name).toBe("Essentials");
+  });
+
+  it("rolling a converted plan over to a lower income grows its main category to hold the fixed amounts", async () => {
+    const me = await newUser();
+    const d = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
+    await me.api.budgetPlans.saveDraft({ id: d.id, expectedIncome: 1000, savingsTarget: 0, lines: [{ category: "Groceries", limit: 600, tier: "ESSENTIAL" }, { category: "Dine Out", limit: 100, tier: "FLEXIBLE" }] });
+    await me.api.budgetPlans.activate({ id: d.id });
+    await me.api.pfCycles.setStart({ startDate: addDays(localToday(), -10) });
+    await me.api.pfCycles.close({});
+    const r = await me.api.budgetPlans.rollOver({ expectedIncome: 800 });
+    expect(r.notes.join(" ")).toMatch(/Essentials.* made bigger/);
+    const cur = await me.api.budgetPlans.current();
+    const ess = cur.tree!.buckets.find((b) => b.name === "Essentials")!;
+    expect(ess.amount).toBeGreaterThanOrEqual(600); // it still holds Groceries
+    expect(cur.active!.lines.find((l) => l.category === "Groceries")!.limit).toBe(600);
+  });
+
+  it("a rollover that can't fit says why and leaves the live plan alone", async () => {
+    const me = await newUser();
+    const d = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
+    await me.api.budgetPlans.saveDraft({ id: d.id, expectedIncome: 1000, savingsTarget: 0, lines: [{ category: "Groceries", limit: 600, tier: "ESSENTIAL" }, { category: "Rent & Mortgage", limit: 300, tier: "ESSENTIAL" }] });
+    await me.api.budgetPlans.activate({ id: d.id });
+    await me.api.pfCycles.setStart({ startDate: addDays(localToday(), -10) });
+    await me.api.pfCycles.close({});
+    await expect(me.api.budgetPlans.rollOver({ expectedIncome: 500 })).rejects.toThrow(/raise the income/i);
+    expect((await me.api.budgetPlans.current()).needsRollover).toBe(true); // still the old month's plan
+  });
+
+  it("a plan that isn't split yet, or no plan, gets a clear refusal", async () => {
     const me = await newUser();
     const call = (args: Record<string, unknown>) => executeToolCall(db, me.orgId, me.userId, { tool: "set_budget_share", args });
     expect((await call({ name: "Groceries", percent: 5 })).error).toMatch(/don't have a live budget plan/);
-    const blank = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
-    await me.api.budgetPlans.saveDraft({ id: blank.id, expectedIncome: 1000, savingsTarget: 0, lines: [{ category: "Groceries", limit: 300, tier: "ESSENTIAL" }] });
-    await me.api.budgetPlans.activate({ id: blank.id });
+    await flatActive(me, 1000, 0, [["Groceries", 300, "ESSENTIAL"]]);
     expect((await call({ name: "Groceries", percent: 5 })).error).toMatch(/isn't split into main categories/);
   });
 

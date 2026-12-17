@@ -22,6 +22,7 @@ import {
 } from "@/server/services/budget-plan.service";
 import { flatToTree,
   balancedTemplate,
+  growToHoldFixed,
   resolveTree,
   rollupTree,
   type ResolvedGroup,
@@ -82,11 +83,38 @@ function assertNoDuplicates(lines: { category: string }[]) {
 }
 
 /** What a plan needs before it can go live. */
+/**
+ * Gives a flat plan (one limit per category) the percentage layout: its lines under Essentials, Flexible and
+ * Discretionary as fixed amounts. Every plan that goes live goes through here, so a live plan always has groups.
+ */
+async function splitFlatPlan(tx: Prisma.TransactionClient, planId: string): Promise<boolean> {
+  const p = await tx.budgetPlan.findUniqueOrThrow({ where: { id: planId }, include: { lines: true, groups: true } });
+  if (p.groups.length) return false;
+  const flat = p.lines.map((l) => ({
+    category: l.category,
+    limit: Number(l.limitAmount),
+    tier: l.tier,
+    rationale: l.rationale,
+    maxPerWeek: l.maxPerWeek == null ? null : Number(l.maxPerWeek),
+  }));
+  const total = flat.reduce((s, l) => s + l.limit, 0);
+  // A draft can be over its income; the editor will say so. A live plan never is.
+  const income = Math.max(Number(p.expectedIncome), p.status === "DRAFT" ? total : 0);
+  const tree = flatToTree(income, flat);
+  if (income !== Number(p.expectedIncome)) await tx.budgetPlan.update({ where: { id: p.id }, data: { expectedIncome: income } });
+  await writeTree(tx, p.id, tree.groups, tree.lines);
+  return true;
+}
+
 function assertStartable(lines: { limit: number }[], savings: number, income: number) {
   if (!lines.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Add at least one category before starting the plan" });
   const total = lines.reduce((s, l) => s + l.limit, 0);
   if (total + savings > income + 0.005) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: "The limits plus your savings target are more than your income. Lower a line or raise the income." });
+    const r = (n: number) => Math.round(n * 100) / 100;
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Your limits (${r(total)}) plus your savings target (${r(savings)}) come to ${r(total + savings)}, which is more than your income (${r(income)}). Lower a limit, lower the savings target, or raise the income.`,
+    });
   }
 }
 
@@ -377,19 +405,7 @@ export const budgetPlansRouter = createTRPCRouter({
       where: { organisationId: ctx.organisationId, status: { in: ["ACTIVE", "DRAFT"] }, groups: { none: {} } },
       include: { lines: true, groups: true },
     });
-    for (const p of plans) {
-      const flat = p.lines.map((l) => ({
-        category: l.category, limit: Number(l.limitAmount), tier: l.tier, rationale: l.rationale, maxPerWeek: l.maxPerWeek == null ? null : Number(l.maxPerWeek),
-      }));
-      const total = flat.reduce((s, l) => s + l.limit, 0);
-      // A draft can be over its income; the editor will say so. A live plan never is.
-      const income = Math.max(Number(p.expectedIncome), p.status === "DRAFT" ? total : 0);
-      const tree = flatToTree(income, flat);
-      await ctx.db.$transaction(async (tx) => {
-        if (income !== Number(p.expectedIncome)) await tx.budgetPlan.update({ where: { id: p.id }, data: { expectedIncome: income } });
-        await writeTree(tx, p.id, tree.groups, tree.lines);
-      });
-    }
+    for (const p of plans) await ctx.db.$transaction((tx) => splitFlatPlan(tx, p.id));
     return { converted: plans.length };
   }),
 
@@ -503,11 +519,7 @@ export const budgetPlansRouter = createTRPCRouter({
       assertNoDuplicates(input.lines);
       const tree = resolveInput(input.expectedIncome, input.groups, input.lines, "draft");
       await ctx.db.$transaction(async (tx) => {
-        // A split plan has no savings field, so an old target can't be edited. Keep it while it fits, and
-        // lower it to what the limits leave when it would otherwise stop the plan from starting.
-        const limits = tree.lines.reduce((t, l) => t + l.limit, 0);
-        const room = Math.floor(Math.max(0, input.expectedIncome - limits) * 100) / 100;
-        const savingsTarget = input.groups.length ? Math.min(input.savingsTarget, room) : input.savingsTarget;
+        const savingsTarget = input.savingsTarget;
         await tx.budgetPlan.update({
           where: { id: draft.id },
           data: { expectedIncome: input.expectedIncome, savingsTarget },
@@ -535,10 +547,11 @@ export const budgetPlansRouter = createTRPCRouter({
       const problem = check.errors[0] ?? check.incomplete[0];
       if (problem) throw new TRPCError({ code: "BAD_REQUEST", message: problem });
     }
-    await ctx.db.$transaction([
-      ctx.db.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } }),
-      ctx.db.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } }),
-    ]);
+    await ctx.db.$transaction(async (tx) => {
+      await splitFlatPlan(tx, draft.id); // a plan going live always has the percentage layout
+      await tx.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
+      await tx.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } });
+    });
     return { success: true };
   }),
 
@@ -600,6 +613,7 @@ export const budgetPlansRouter = createTRPCRouter({
           }
           await writeTree(tx, draft.id, keptGroups, placed);
           if (input.start) {
+            await splitFlatPlan(tx, draft.id);
             await tx.budgetPlan.updateMany({ where: { organisationId: ctx.organisationId, status: "ACTIVE" }, data: { status: "ARCHIVED" } });
             await tx.budgetPlan.update({ where: { id: draft.id }, data: { status: "ACTIVE" } });
           }
@@ -640,7 +654,13 @@ export const budgetPlansRouter = createTRPCRouter({
       const income = input.expectedIncome ?? active.expectedIncome;
       // A percentage plan follows income: the limits are worked out again for the new month.
       const parts = treeParts(active);
-      const fitted = active.groups.length ? resolveTree(income, parts.groups, parts.lines).lines : null;
+      // Fixed amounts don't follow income, so a main category that can no longer hold the ones it already has
+      // is made bigger first. Then every percentage line is worked out against the final groups.
+      const grown = active.groups.length ? growToHoldFixed(income, parts.groups, parts.lines) : null;
+      const groupsNow = grown ? grown.groups : parts.groups;
+      if (grown?.raised.length) notes.push(`${grown.raised.join(", ")} ${grown.raised.length === 1 ? "was" : "were"} made bigger so the fixed amounts inside still fit.`);
+      const resolvedNow = active.groups.length ? resolveTree(income, groupsNow, parts.lines) : null;
+      const fitted = resolvedNow ? resolvedNow.lines : null;
       let lines = active.lines.map((l, i) => ({ ...l, limit: fitted ? fitted[i].limit : l.limit }));
       const fittedLimits = lines.map((l) => l.limit);
       if (input.carry) {
@@ -661,6 +681,27 @@ export const budgetPlansRouter = createTRPCRouter({
         const carried = carryOver(lines, spent);
         lines = lines.map((l, i) => ({ ...l, limit: carried.lines[i].limit }));
         notes.push(...carried.notes);
+        if (resolvedNow) {
+          // A leftover can only be carried into a category that has room for it: the plan's percentages
+          // are not stretched to make space.
+          const amountOf = (key: string) => resolvedNow.groups.find((g) => g.key === key)?.amount ?? 0;
+          const roomIn = (key: string) =>
+            amountOf(key) -
+            resolvedNow.groups.filter((g) => g.parentKey === key).reduce((t, g) => t + g.amount, 0) -
+            fitted!.reduce((t, l, i) => (l.groupKey === key ? t + fittedLimits[i] : t), 0);
+          const granted = new Map<string, number>();
+          lines = lines.map((l, i) => {
+            const extra = l.limit - fittedLimits[i];
+            if (extra <= 0.005 || !l.groupId) return l;
+            const allowed = Math.min(extra, Math.max(0, roomIn(l.groupId) - (granted.get(l.groupId) ?? 0)));
+            granted.set(l.groupId, (granted.get(l.groupId) ?? 0) + allowed);
+            if (allowed < extra - 0.005) {
+              const r = (n: number) => Math.round(n * 100) / 100;
+              notes.push(`${l.category}: ${r(allowed)} of the ${r(extra)} left over fits in its category, so the rest isn't carried.`);
+            }
+            return { ...l, limit: fittedLimits[i] + allowed };
+          });
+        }
       }
 
       const room = income - active.savingsTarget;
@@ -681,6 +722,22 @@ export const budgetPlansRouter = createTRPCRouter({
         notes.unshift(`Income set to ${input.expectedIncome}.`);
       }
 
+      // A line the carry-over or the fit-to-income changed is a fixed amount from now on.
+      const next = lines.map((l, i) => ({
+        ...l,
+        groupKey: l.groupId,
+        percent: l.percent != null && Math.abs(l.limit - fittedLimits[i]) < 0.005 ? l.percent : null,
+      }));
+      const nextGroups = groupsNow;
+      if (nextGroups.length) {
+        const check = resolveTree(income, nextGroups, next);
+        const problem = check.errors[0] ?? check.incomplete[0];
+        if (problem) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `${problem}. Edit the plan or raise the income, then use it again.` });
+        }
+        check.lines.forEach((l, i) => (next[i].limit = l.limit));
+      }
+
       await ctx.db.$transaction(async (tx) => {
         await tx.budgetPlan.update({ where: { id: active.id }, data: { status: "ARCHIVED" } });
         const plan = await tx.budgetPlan.create({
@@ -696,18 +753,7 @@ export const budgetPlansRouter = createTRPCRouter({
             source: active.source,
           },
         });
-        // A line the carry-over or the fit-to-income changed is a fixed amount from now on.
-        const next = lines.map((l, i) => ({
-          ...l,
-          groupKey: l.groupId,
-          percent: l.percent != null && Math.abs(l.limit - fittedLimits[i]) < 0.005 ? l.percent : null,
-        }));
-        await writeTree(
-          tx,
-          plan.id,
-          active.groups.map((g) => ({ key: g.id, parentKey: g.parentId, name: g.name, percent: g.percent, payFirst: g.payFirst })),
-          next
-        );
+        await writeTree(tx, plan.id, nextGroups, next);
       });
       return { success: true, notes };
     }),
@@ -725,7 +771,7 @@ export const budgetPlansRouter = createTRPCRouter({
     }
     const total = [...byCat.values()].reduce((s, n) => s + n, 0);
     await ctx.db.$transaction(async (tx) => {
-      await tx.budgetPlan.create({
+      const imported = await tx.budgetPlan.create({
         data: {
           organisationId: ctx.organisationId,
           periodStart: dateOf(openStart),
@@ -744,6 +790,7 @@ export const budgetPlansRouter = createTRPCRouter({
           },
         },
       });
+      await splitFlatPlan(tx, imported.id);
       // Their categories live on in the plan, so the old rows are put away, not deleted.
       await tx.budget.updateMany({ where: { organisationId: ctx.organisationId, isArchived: false }, data: { isArchived: true } });
     });

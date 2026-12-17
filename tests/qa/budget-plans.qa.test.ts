@@ -120,10 +120,9 @@ describe("confirming and tracking", () => {
     expect(cur.draft).toBeNull();
     expect(cur.tracking?.totals.planned).toBe(2100);
 
-    // a later plan replaces it
-    model.next = [PLAN];
-    const next = (await u.api.budgetPlans.generate({ instructions: "again", adjust: true })).draft;
-    expect(model.calls.at(-1)!.user).toContain("currentPlanToAdjust");
+    // The live plan is split by percentage, so the AI can't draft a new one over it; it changes by editing.
+    await expect(u.api.budgetPlans.generate({ instructions: "again", adjust: true })).rejects.toThrow(/split by percentage/);
+    const next = await u.api.budgetPlans.startEdit();
     await u.api.budgetPlans.activate({ id: next.id });
     expect(await db.budgetPlan.count({ where: { organisationId: u.orgId, status: "ACTIVE" } })).toBe(1);
     expect((await db.budgetPlan.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("ARCHIVED");
@@ -276,6 +275,8 @@ describe("rolling over, importing and isolation", () => {
 
   it("discards a draft, and nobody can touch another organisation's plans", async () => {
     model.next = [PLAN];
+    const stranger = await newUser(); // no live plan yet, so the AI may draft for them
+    const other = stranger;
     const { draft } = await other.api.budgetPlans.generate({ instructions: "x" });
     await expect(u.api.budgetPlans.activate({ id: draft.id })).rejects.toThrow(/not found/i);
     await expect(u.api.budgetPlans.discardDraft({ id: draft.id })).rejects.toThrow(/not found/i);

@@ -146,6 +146,8 @@ export function PlanView({
         />
       </div>
 
+      {plan.summary && <p className="text-muted-foreground max-w-[68ch] text-sm">{plan.summary}</p>}
+
       <TreeView onEdit={onEdit} tree={tree} pace={pace} income={plan.expectedIncome} currency={currency} />
 
 

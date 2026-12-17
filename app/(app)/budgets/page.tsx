@@ -62,14 +62,15 @@ export default function BudgetPage() {
       changed();
     },
   });
-  const converted = useRef(false); // one attempt per visit, so a failure can't retry in a loop
+  const attempted = useRef(""); // the plans already tried, so a failure can't retry in a loop but a new plan still converts
   const needsConvert = !!data && ((!!data.active && !data.tree) || (!!data.draft && data.draft.groups.length === 0));
+  const toConvert = `${data?.active && !data.tree ? data.active.id : ""}|${data?.draft && data.draft.groups.length === 0 ? data.draft.id : ""}`;
   useEffect(() => {
-    if (needsConvert && !converted.current) {
-      converted.current = true;
+    if (needsConvert && attempted.current !== toConvert) {
+      attempted.current = toConvert;
       convert.mutate();
     }
-  }, [needsConvert, convert]);
+  }, [needsConvert, toConvert, convert]);
 
   return (
     <div className="flex h-full flex-col">

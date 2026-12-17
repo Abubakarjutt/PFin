@@ -118,6 +118,7 @@ export function TreeDraftEditor({
   const [groups, setGroups] = useState<G[]>(() => toGroups(draft));
   const [lines, setLines] = useState<L[]>(() => toLines(draft));
   const [income, setIncome] = useState(String(draft.expectedIncome));
+  const [savings, setSavings] = useState(String(draft.savingsTarget));
   // Every main category starts closed: its total is what matters until you open it.
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
@@ -205,6 +206,14 @@ export function TreeDraftEditor({
     );
   };
 
+  // Money the limits and the savings target ask for, against the income. The server refuses a plan that overshoots.
+  const limitTotal = lines.reduce((t, _l, i) => t + limitOf(i), 0);
+  const overBy = round2(limitTotal + num(savings) - num(income));
+  // A group whose only lines have no name would be left empty once those lines are dropped on save.
+  const hasContent = (key: string): boolean =>
+    lines.some((l) => l.groupKey === key && l.category.trim()) || groups.some((g) => g.parentKey === key && hasContent(g.key));
+  const emptyGroups = groups.filter((g) => !hasContent(g.key));
+
   const buckets = groups.filter((g) => !g.parentKey);
   const bucketTotal = buckets.reduce((s, g) => s + num(g.percent), 0);
   const setAside = buckets.filter((g) => g.payFirst).reduce((s, g) => s + amountOf(g.key), 0);
@@ -272,7 +281,7 @@ export function TreeDraftEditor({
       await save.mutateAsync({
         id: draft.id,
         expectedIncome: num(income),
-        savingsTarget: draft.savingsTarget,
+        savingsTarget: num(savings),
         groups: groups.map((g) => ({ key: g.key, parentKey: g.parentKey, name: g.name.trim(), percent: num(g.percent), payFirst: g.payFirst })),
         lines: lines
           .filter((l) => l.category.trim())
@@ -297,7 +306,7 @@ export function TreeDraftEditor({
   const renderLine = (l: L) => {
     const i = lines.findIndex((x) => x.key === l.key);
     return (
-      <div key={l.key} className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
+      <div key={l.key} className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_4.5rem_auto]">
         <CategoryField
           value={l.category}
           options={categories}
@@ -332,9 +341,23 @@ export function TreeDraftEditor({
             </SelectContent>
           </Select>
         </div>
+        <label className="hidden sm:block" title="The most times a week you want to spend here. You'll be warned if you go over.">
+          <span className="sr-only">Most purchases a week</span>
+          <Input
+            className="text-right"
+            type="number"
+            min="0"
+            max="50"
+            step="1"
+            placeholder="×/wk"
+            value={l.maxPerWeek}
+            onChange={(e) => patchLine(l.key, { maxPerWeek: e.target.value })}
+          />
+        </label>
         <Button aria-label="Remove line" variant="ghost" size="icon" className="h-8 w-8" style={{ color: textTone(COLORS.red) }} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
+        {l.rationale && <p className="text-muted-foreground col-span-full pl-1 text-xs">{l.rationale}</p>}
       </div>
     );
   };
@@ -385,11 +408,27 @@ export function TreeDraftEditor({
 
       <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
         <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_auto]">
-          <label className="space-y-1.5 text-sm">
-            <span className="text-muted-foreground text-xs font-medium">Income this month</span>
-            <Input className="max-w-xs" type="number" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
-          </label>
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="space-y-1.5 text-sm">
+              <span className="text-muted-foreground text-xs font-medium">Income this month</span>
+              <Input className="w-44" type="number" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="text-muted-foreground text-xs font-medium">Savings target (kept, not spent)</span>
+              <Input className="w-44" type="number" min="0" step="0.01" value={savings} onChange={(e) => setSavings(e.target.value)} />
+            </label>
+          </div>
           <p className="text-sm sm:text-right">
+            <span className="text-muted-foreground">Limits </span>
+            <strong className="num">{fmt(limitTotal)}</strong>
+            <span className="text-muted-foreground"> + savings </span>
+            <strong className="num">{fmt(num(savings))}</strong>
+            <span className="text-muted-foreground"> of </span>
+            <strong className="num">{fmt(num(income))}</strong>
+            {overBy > 0.005 && (
+              <span style={{ color: textTone(COLORS.red) }}> · {fmt(overBy)} over. Lower a limit or the savings target, or raise the income.</span>
+            )}
+            <br />
             Main categories use{" "}
             <strong style={{ color: bucketTotal > 100.0001 ? textTone(COLORS.red) : undefined }}>{pct(bucketTotal)}</strong> of income
             {bucketTotal < 99.9999 && <span className="text-muted-foreground"> · {pct(100 - bucketTotal)} unplanned</span>}
@@ -487,7 +526,7 @@ export function TreeDraftEditor({
         </div>
       ))}
 
-      {(resolved.errors.length > 0 || resolved.incomplete.length > 0 || blank) && (
+      {(resolved.errors.length > 0 || resolved.incomplete.length > 0 || blank || emptyGroups.length > 0) && (
         <ul className="space-y-1 text-sm" aria-live="polite">
           {resolved.errors.filter((e) => !dupeKeys.has(catKey(e.match(/^"(.*)" appears twice$/)?.[1] ?? ""))).map((e) => (
             <li key={e} style={{ color: textTone(COLORS.red) }}>{e}</li>
@@ -496,11 +535,16 @@ export function TreeDraftEditor({
             <li key={e} className="text-muted-foreground">{e}</li>
           ))}
           {blank && <li className="text-muted-foreground">A line has no category name. It will be left out.</li>}
+          {emptyGroups.map((g) => (
+            <li key={g.key} style={{ color: textTone(COLORS.red) }}>
+              &ldquo;{g.name.trim() || "A category"}&rdquo; has no named spending category in it. Name one, or remove it.
+            </li>
+          ))}
         </ul>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={confirm} disabled={busy || resolved.errors.length > 0 || resolved.incomplete.length > 0 || buckets.length === 0}>
+        <Button onClick={confirm} disabled={busy || resolved.errors.length > 0 || resolved.incomplete.length > 0 || emptyGroups.length > 0 || overBy > 0.005 || buckets.length === 0}>
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Confirm &amp; start tracking
         </Button>

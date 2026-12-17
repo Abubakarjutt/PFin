@@ -315,3 +315,41 @@ export function flatToTree<L extends { category: string; limit: number; tier: Ti
   }
   return { groups, lines: out };
 }
+
+/**
+ * When income moves, the main categories move with it but fixed amounts inside them don't. This raises a main
+ * category just enough to hold the fixed amounts in it (and in its subcategories), never lowering one.
+ * Returns the names it raised.
+ */
+export function growToHoldFixed(
+  income: number,
+  groups: TreeGroupInput[],
+  lines: Pick<TreeLineInput, "groupKey" | "percent" | "limit">[]
+): { groups: TreeGroupInput[]; raised: string[] } {
+  const share = (key: string) =>
+    groups.filter((g) => g.parentKey === key).reduce((s, g) => s + g.percent, 0) +
+    lines.filter((l) => l.groupKey === key && l.percent != null).reduce((s, l) => s + (l.percent ?? 0), 0);
+  const need = (g: TreeGroupInput): number => {
+    const fixed = lines.filter((l) => l.groupKey === g.key && l.percent == null).reduce((s, l) => s + l.limit, 0);
+    const room = 1 - share(g.key) / 100;
+    const own = fixed > 0 ? (room > 1e-9 ? fixed / room : Infinity) : 0;
+    const subs = groups
+      .filter((c) => c.parentKey === g.key)
+      .map((c) => {
+        const n = need(c);
+        return n > 0 ? (c.percent > 0 ? (n * 100) / c.percent : Infinity) : 0;
+      });
+    return Math.max(own, ...subs);
+  };
+  const raised: string[] = [];
+  const out = groups.map((g) => {
+    if (g.parentKey || income <= 0) return g;
+    const n = need(g);
+    if (!Number.isFinite(n) || n <= 0) return g;
+    const wanted = Math.min(100, Math.ceil(((n / income) * 100) * 1e6) / 1e6);
+    if (wanted <= g.percent + 1e-9) return g;
+    raised.push(g.name);
+    return { ...g, percent: wanted };
+  });
+  return { groups: out, raised };
+}

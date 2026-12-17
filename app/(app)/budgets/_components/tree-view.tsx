@@ -16,6 +16,18 @@ const COLS = "sm:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_8.5rem_8.5rem]";
 /** True for clicks on the real controls inside a row, which must not toggle it. */
 export const isControl = (t: EventTarget) => t instanceof HTMLElement && !!t.closest("input,select,textarea,button,label,a,[role=combobox]");
 
+type NoteLine = { tier: string; status: Status; count: number; projected: number; remaining: number; safePerDay: number | null; overFrequency: boolean; perWeek: number; maxPerWeek: number | null };
+/** What the old list said under each line: how often, where it is heading, and what a day can still take. */
+function lineNote(l: NoteLine, fmt: Fmt): string | undefined {
+  const parts = [
+    l.count > 0 ? `${l.count} purchase${l.count === 1 ? "" : "s"}` : null,
+    l.overFrequency ? `${l.perWeek} times a week (aim for ${l.maxPerWeek})` : null,
+    l.tier !== "ESSENTIAL" && l.status !== "ON_TRACK" ? `heading for ${fmt(l.projected)}` : null,
+    l.safePerDay != null && l.remaining > 0 ? `${fmt(l.safePerDay)}/day keeps you inside` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
 function Row({
   name,
   depth,
@@ -178,7 +190,7 @@ function Branch({
                 expandable={false}
                 open={false}
                 onToggle={() => {}}
-                note={l.count > 0 ? `${l.count} purchase${l.count === 1 ? "" : "s"}` : undefined}
+                note={lineNote(l, fmt)}
                 fmt={fmt}
               />
             </div>
@@ -300,6 +312,7 @@ export function TreeView({
                 expandable={false}
                 open={false}
                 onToggle={() => {}}
+                note={lineNote(l, fmt)}
                 fmt={fmt}
               />
             ))}
