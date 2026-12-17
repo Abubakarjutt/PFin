@@ -20,7 +20,7 @@ import {
   type Review,
   type SpendRow,
 } from "@/server/services/budget-plan.service";
-import {
+import { flatToTree,
   balancedTemplate,
   resolveTree,
   rollupTree,
@@ -367,6 +367,31 @@ export const budgetPlansRouter = createTRPCRouter({
       });
       return { draft: dto(draft), notes: plan.notes };
     }),
+
+  /**
+   * Moves any flat plan (live or draft) to the percentage layout, keeping every limit as a fixed amount
+   * under Essentials, Flexible and Discretionary. The Budget page only shows the percentage layout.
+   */
+  convertFlat: orgProcedure.mutation(async ({ ctx }) => {
+    const plans = await ctx.db.budgetPlan.findMany({
+      where: { organisationId: ctx.organisationId, status: { in: ["ACTIVE", "DRAFT"] }, groups: { none: {} } },
+      include: { lines: true, groups: true },
+    });
+    for (const p of plans) {
+      const flat = p.lines.map((l) => ({
+        category: l.category, limit: Number(l.limitAmount), tier: l.tier, rationale: l.rationale, maxPerWeek: l.maxPerWeek == null ? null : Number(l.maxPerWeek),
+      }));
+      const total = flat.reduce((s, l) => s + l.limit, 0);
+      // A draft can be over its income; the editor will say so. A live plan never is.
+      const income = Math.max(Number(p.expectedIncome), p.status === "DRAFT" ? total : 0);
+      const tree = flatToTree(income, flat);
+      await ctx.db.$transaction(async (tx) => {
+        if (income !== Number(p.expectedIncome)) await tx.budgetPlan.update({ where: { id: p.id }, data: { expectedIncome: income } });
+        await writeTree(tx, p.id, tree.groups, tree.lines);
+      });
+    }
+    return { converted: plans.length };
+  }),
 
   /** Open the live plan for editing: a draft copy with the same buckets, categories and lines. */
   startEdit: orgProcedure.mutation(async ({ ctx }) => {

@@ -284,3 +284,34 @@ export function balancedTemplate(): { groups: TreeGroupInput[]; lines: TreeLineI
     lines: LINE_SEEDS.map(([category, groupKey, percent, tier]) => ({ category, groupKey, percent, limit: 0, tier })),
   };
 }
+
+// ─── From a flat plan ──────────────────────────────────────────────────────────────────
+
+const TIER_GROUPS: { tier: Tier; name: string }[] = [
+  { tier: "ESSENTIAL", name: "Essentials" },
+  { tier: "FLEXIBLE", name: "Flexible" },
+  { tier: "DISCRETIONARY", name: "Discretionary" },
+];
+
+/**
+ * A flat plan (one limit per category) as a tree: one main category per type of spending, holding its
+ * lines as fixed amounts, so every limit stays exactly what it was. A main category's share is rounded up
+ * to the stored precision, so its lines always fit inside it.
+ */
+export function flatToTree<L extends { category: string; limit: number; tier: Tier }>(
+  income: number,
+  lines: L[]
+): { groups: TreeGroupInput[]; lines: (L & TreeLineInput)[] } {
+  const groups: TreeGroupInput[] = [];
+  const out: (L & TreeLineInput)[] = [];
+  for (const { tier, name } of TIER_GROUPS) {
+    const mine = lines.filter((l) => l.tier === tier);
+    if (!mine.length) continue;
+    const total = mine.reduce((s, l) => s + l.limit, 0);
+    const key = `tier-${tier}`;
+    const percent = income > 0 ? Math.min(100, Math.ceil((total / income) * 100 * 1e4) / 1e4) : 0;
+    groups.push({ key, parentKey: null, name, percent, payFirst: false });
+    for (const l of mine) out.push({ ...l, groupKey: key, percent: null });
+  }
+  return { groups, lines: out };
+}

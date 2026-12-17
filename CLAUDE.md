@@ -54,6 +54,8 @@ Building modifies `desktop/build/icon.ico` and `desktop/package-lock.json`; `git
 
 ## Workflow in this repo
 
+**Standing instruction from the user (do not ask first):** every change is committed, pushed and installed in the Mac app as soon as it passes its checks. Quitting `Trivio PF`, moving the old app to `~/.Trash` and replacing it is pre-approved, so don't stop to ask. Only stop if a step fails or the change is destructive to the user's data.
+
 After every change: run tests, commit (end the message with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`), push to `origin main` (github.com/Abubakarjutt/PFin), run `npm run build:desktop`, then quit and replace `/Applications/Trivio PF.app`, relaunch and verify. Builds take ~10 minutes; run them in the background.
 
 For browser checks use gstack's `$B` headless browser (`/browse` skill). Its `@e` refs expire after one action, so prefer CSS selectors or `$B js`. Never use `mcp__claude-in-chrome__*` tools.

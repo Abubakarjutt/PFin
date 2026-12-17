@@ -1,7 +1,7 @@
 "use client";
 
 import { formatCurrency } from "@/lib/utils";
-import { CARD_SHADOW, COLORS, TIER_LABEL, textTone, type Plan, type Tracking, type Tree } from "./types";
+import { CARD_SHADOW, COLORS, textTone, type Plan, type Tracking, type Tree } from "./types";
 import { TreeView } from "./tree-view";
 
 export const statusColor = (s: "ON_TRACK" | "WATCH" | "OVER") =>
@@ -84,7 +84,7 @@ export function PlanView({
   plan: Plan;
   tracking: Tracking;
   /** Present for a multi-level plan: spending rolled up through buckets and categories. */
-  tree?: Tree | null;
+  tree: Tree;
   /** Opens the plan for editing: rename, add or remove categories. */
   onEdit?: () => void;
   currency: string;
@@ -146,66 +146,8 @@ export function PlanView({
         />
       </div>
 
-      {tree && <TreeView onEdit={onEdit} tree={tree} pace={pace} income={plan.expectedIncome} currency={currency} />}
+      <TreeView onEdit={onEdit} tree={tree} pace={pace} income={plan.expectedIncome} currency={currency} />
 
-      {!tree && (
-      <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="font-serif text-lg">Your plan</h2>
-          <p className="text-muted-foreground text-xs">
-            The dark tick shows where an even pace would be today.
-          </p>
-        </div>
-        {plan.summary && (
-          <p className="text-muted-foreground mb-4 max-w-[68ch] text-sm">{plan.summary}</p>
-        )}
-        <div className="divide-y">
-          {tracking.lines.map((l) => {
-            const color = statusColor(l.status);
-            return (
-              <div key={l.category} className="space-y-2 py-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{l.category}</span>
-                    <span className="text-muted-foreground rounded-full border px-2 py-0.5 text-xs">
-                      {TIER_LABEL[l.tier]}
-                    </span>
-                    <span
-                      className="rounded-full px-2 py-0.5 text-xs font-medium"
-                      style={{ background: `${color}1A`, color: textTone(color) }}
-                    >
-                      {statusText[l.status]}
-                    </span>
-                    {l.overFrequency && (
-                      <span className="text-muted-foreground rounded-full border px-2 py-0.5 text-xs">
-                        {l.perWeek} times a week (aim for {l.maxPerWeek})
-                      </span>
-                    )}
-                  </div>
-                  <p className="num text-sm">
-                    <span style={{ color: textTone(color) }}>{fmt(l.spent)}</span>
-                    <span className="text-muted-foreground"> / {fmt(l.limit)}</span>
-                  </p>
-                </div>
-                <Bar used={l.used} pace={pace} color={color} over={l.status === "OVER"} />
-                <p className="text-muted-foreground text-xs">
-                  {l.spent > l.limit
-                    ? `${fmt(l.spent - l.limit)} over`
-                    : `${fmt(l.remaining)} left`}
-                  {l.tier !== "ESSENTIAL" &&
-                    l.status !== "ON_TRACK" &&
-                    ` · heading for ${fmt(l.projected)}`}
-                  {l.safePerDay != null &&
-                    l.remaining > 0 &&
-                    ` · ${fmt(l.safePerDay)}/day keeps you inside`}
-                  {l.count > 0 && ` · ${l.count} purchase${l.count === 1 ? "" : "s"}`}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      )}
 
       {tracking.unplanned.length > 0 && (
         <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>

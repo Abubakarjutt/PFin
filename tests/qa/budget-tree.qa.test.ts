@@ -343,6 +343,46 @@ describe("the chat adjusts categories, and only that", () => {
     expect(tree.buckets.find((b) => b.name === "Growth")!.percent).toBe(5);
   });
 
+  it("a flat plan, live or draft, is converted to the percentage layout with every limit kept", async () => {
+    const me = await newUser();
+    const flat = await me.api.budgetPlans.startBlank({ expectedIncome: 5000 });
+    await me.api.budgetPlans.saveDraft({
+      id: flat.id,
+      expectedIncome: 5000,
+      savingsTarget: 500,
+      lines: [
+        { category: "Groceries", limit: 600, tier: "ESSENTIAL" },
+        { category: "Restaurants & Cafes", limit: 250.5, tier: "FLEXIBLE" },
+      ],
+    });
+    await me.api.budgetPlans.activate({ id: flat.id });
+    const live = await me.api.budgetPlans.current();
+    expect(live.tree).toBeNull();
+
+    const r = await me.api.budgetPlans.convertFlat();
+    expect(r.converted).toBe(1);
+    const cur = await me.api.budgetPlans.current();
+    expect(cur.tree!.buckets.map((b) => [b.name, b.amount])).toEqual([["Essentials", 600], ["Flexible", 250.5]]);
+    expect(cur.active!.lines.map((l) => [l.category, l.limit])).toEqual([["Groceries", 600], ["Restaurants & Cafes", 250.5]]);
+    expect((await me.api.budgetPlans.convertFlat()).converted).toBe(0); // nothing left to convert
+
+    // Tracking keeps working, and the converted plan can be edited like any other.
+    await spend(me, "Metro", 100, "Groceries");
+    expect((await me.api.budgetPlans.current()).tree!.buckets[0].spent).toBe(100);
+    const d = await me.api.budgetPlans.startEdit();
+    expect(d.groups).toHaveLength(2);
+  });
+
+  it("a flat draft that is over its income is converted with the income raised to fit", async () => {
+    const me = await newUser();
+    const d = await me.api.budgetPlans.startBlank({ expectedIncome: 100 });
+    await me.api.budgetPlans.saveDraft({ id: d.id, expectedIncome: 100, savingsTarget: 0, lines: [{ category: "Groceries", limit: 400, tier: "ESSENTIAL" }] });
+    await me.api.budgetPlans.convertFlat();
+    const cur = await me.api.budgetPlans.current();
+    expect(cur.draft!.expectedIncome).toBe(400);
+    expect(cur.draft!.groups).toHaveLength(1);
+  });
+
   it("a flat plan or no plan gets a clear refusal", async () => {
     const me = await newUser();
     const call = (args: Record<string, unknown>) => executeToolCall(db, me.orgId, me.userId, { tool: "set_budget_share", args });

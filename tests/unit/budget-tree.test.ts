@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { CATEGORY_NAMES } from "@/lib/categories";
 import {
   balancedTemplate,
+  flatToTree,
   resolveTree,
   rollupTree,
   type TreeGroupInput,
@@ -192,5 +193,32 @@ describe("rollupTree", () => {
     const solo = resolveTree(income, groups, [...lines, line("Pets", null, null, 40)]);
     const r = rollupTree(solo.groups, solo.lines, trackPlan({ ...plan, lines: solo.lines.map((l) => ({ category: l.category, limit: l.limit, tier: l.tier })) }, [spend("Pets", 10)], "2026-12-10"), income);
     expect(r.ungrouped.map((l) => [l.category, l.spent])).toEqual([["Pets", 10]]);
+  });
+});
+
+describe("flatToTree", () => {
+  const flat = [
+    { category: "Rent & Mortgage", limit: 30_000, tier: "ESSENTIAL" as const },
+    { category: "Groceries", limit: 9_999.99, tier: "ESSENTIAL" as const },
+    { category: "Restaurants & Cafes", limit: 7_000, tier: "FLEXIBLE" as const },
+    { category: "Entertainment", limit: 3_333.33, tier: "DISCRETIONARY" as const },
+  ];
+
+  it("groups lines by type of spending and keeps every limit exactly", () => {
+    const t = flatToTree(100_000, flat);
+    expect(t.groups.map((g) => g.name)).toEqual(["Essentials", "Flexible", "Discretionary"]);
+    const r = resolveTree(100_000, t.groups, t.lines);
+    expect(r.errors).toEqual([]);
+    expect(r.incomplete).toEqual([]);
+    expect(r.lines.map((l) => l.limit)).toEqual([30_000, 9_999.99, 7_000, 3_333.33]);
+  });
+
+  it("rounds a share up so its lines always fit, even when they do not divide evenly", () => {
+    const t = flatToTree(30_000, [{ category: "A", limit: 10_000.01, tier: "FLEXIBLE" }, { category: "B", limit: 5_000.02, tier: "FLEXIBLE" }]);
+    expect(resolveTree(30_000, t.groups, t.lines).errors).toEqual([]);
+  });
+
+  it("leaves out types with nothing in them", () => {
+    expect(flatToTree(1000, [{ category: "A", limit: 100, tier: "FLEXIBLE" }]).groups.map((g) => g.name)).toEqual(["Flexible"]);
   });
 });
