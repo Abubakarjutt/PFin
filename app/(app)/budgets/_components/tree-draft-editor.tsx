@@ -12,6 +12,7 @@ import { usePfCategories } from "@/app/(app)/pf/transactions/_components/categor
 import { resolveTree } from "@/server/services/budget-tree";
 import { CARD_SHADOW, COLORS, textTone, TIER_LABEL, type Draft, type Tier } from "./types";
 import { isControl } from "./tree-view";
+import { CategoryField } from "./category-field";
 
 type G = { key: string; parentKey: string | null; name: string; percent: string; payFirst: boolean };
 type L = { key: string; category: string; groupKey: string | null; percent: string; limit: string; tier: Tier; rationale: string; maxPerWeek: string };
@@ -297,14 +298,12 @@ export function TreeDraftEditor({
     const i = lines.findIndex((x) => x.key === l.key);
     return (
       <div key={l.key} className="grid grid-cols-[1fr_5.5rem_7rem_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_5.5rem_7rem_9rem_auto]">
-        <Input
-          aria-label="Subcategory"
-          aria-invalid={isDupe(l) || undefined}
-          style={isDupe(l) ? { borderColor: textTone(COLORS.red) } : undefined}
-          list="tree-categories"
-          placeholder="Category to track"
+        <CategoryField
           value={l.category}
-          onChange={(e) => patchLine(l.key, { category: e.target.value })}
+          options={categories}
+          taken={new Set(lines.filter((x) => x.key !== l.key).map((x) => catKey(x.category)))}
+          invalid={isDupe(l)}
+          onChange={(c) => patchLine(l.key, { category: c })}
         />
         <ShareFields
           label={l.category || "Tracked category"}
@@ -383,12 +382,6 @@ export function TreeDraftEditor({
           Give every unit of income a job before the month starts. Main categories take a share of income, subcategories take a share of their main category, and the categories you track take a share of those. Main categories marked &ldquo;set aside on payday&rdquo; come off first, so the rest is what you really have to spend.
         </p>
       </div>
-
-      <datalist id="tree-categories">
-        {categories.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
 
       <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
         <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_auto]">
