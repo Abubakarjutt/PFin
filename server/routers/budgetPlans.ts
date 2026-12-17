@@ -503,9 +503,14 @@ export const budgetPlansRouter = createTRPCRouter({
       assertNoDuplicates(input.lines);
       const tree = resolveInput(input.expectedIncome, input.groups, input.lines, "draft");
       await ctx.db.$transaction(async (tx) => {
+        // A split plan has no savings field, so an old target can't be edited. Keep it while it fits, and
+        // lower it to what the limits leave when it would otherwise stop the plan from starting.
+        const limits = tree.lines.reduce((t, l) => t + l.limit, 0);
+        const room = Math.floor(Math.max(0, input.expectedIncome - limits) * 100) / 100;
+        const savingsTarget = input.groups.length ? Math.min(input.savingsTarget, room) : input.savingsTarget;
         await tx.budgetPlan.update({
           where: { id: draft.id },
-          data: { expectedIncome: input.expectedIncome, savingsTarget: input.savingsTarget },
+          data: { expectedIncome: input.expectedIncome, savingsTarget },
         });
         await writeTree(tx, draft.id, tree.groups, tree.lines);
       });

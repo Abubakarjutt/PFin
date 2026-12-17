@@ -383,6 +383,23 @@ describe("the chat adjusts categories, and only that", () => {
     expect(cur.draft!.groups).toHaveLength(1);
   });
 
+  it("an old savings target no longer blocks a split plan; it is lowered to what the limits leave", async () => {
+    const me = await newUser();
+    const flat = await me.api.budgetPlans.startBlank({ expectedIncome: 1000 });
+    await me.api.budgetPlans.saveDraft({ id: flat.id, expectedIncome: 1000, savingsTarget: 300, lines: [{ category: "Groceries", limit: 600, tier: "ESSENTIAL" }] });
+    await me.api.budgetPlans.activate({ id: flat.id });
+    await me.api.budgetPlans.convertFlat();
+    const d = await me.api.budgetPlans.startEdit();
+    expect(d.savingsTarget).toBe(300); // carried over, and 900 of 1000 would fit
+    const save = asSave(d);
+    save.groups[0].percent = 90; // 900 of 1000 for the main category
+    save.lines[0].limit = 900; // 900 + the old 300 target would be over the income
+    await me.api.budgetPlans.saveDraft(save);
+    await me.api.budgetPlans.activate({ id: d.id }); // used to fail: "limits plus your savings target are more than your income"
+    const cur = await me.api.budgetPlans.current();
+    expect(cur.active!.savingsTarget).toBe(100);
+  });
+
   it("a flat plan or no plan gets a clear refusal", async () => {
     const me = await newUser();
     const call = (args: Record<string, unknown>) => executeToolCall(db, me.orgId, me.userId, { tool: "set_budget_share", args });
