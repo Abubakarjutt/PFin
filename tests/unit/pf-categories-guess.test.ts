@@ -27,4 +27,15 @@ describe("claimsUnbackedAction", () => {
     expect(claimsUnbackedAction("I've set a $100 monthly budget for Restaurants.")).toBe(true);
     expect(claimsUnbackedAction("You spent $18 on Uber.")).toBe(false);
   });
+
+  it("catches a claim that an approval card exists (the missing-transaction bug)", () => {
+    expect(claimsUnbackedAction("I've prepared the transaction for 2170 in Shopping.")).toBe(true);
+    expect(claimsUnbackedAction("I've prepared the transaction for Dayyan's Toy.")).toBe(true);
+    expect(claimsUnbackedAction("The transaction for 2170 in Shopping is still pending your approval.")).toBe(true);
+    expect(claimsUnbackedAction("Here it is, ready for your approval.")).toBe(true);
+    expect(claimsUnbackedAction("Approve it to save.")).toBe(true);
+    // ordinary answers are left alone
+    expect(claimsUnbackedAction("You can approve or reject each card below.")).toBe(false);
+    expect(claimsUnbackedAction("Your groceries are PKR 37,944 so far this month.")).toBe(false);
+  });
 });

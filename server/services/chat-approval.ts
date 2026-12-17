@@ -457,8 +457,19 @@ const DONE_VERBS =
 const DONE_MARKERS =
   /\b(I've|I have|has been|have been|was|were|is now|are now|successfully|done)\b/i;
 
+// A reply that says an Approve card exists ("I've prepared the transaction", "still pending your
+// approval") when no card was made. This is how a typed amount seemed to vanish: the model wrote the
+// sentence and never called the action.
+const CARD_CLAIMS = [
+  /\b(I've|I have|I just|I'll have|I'd)\s+(prepared|drafted|queued|proposed|lined up|put together|set up)\b/i,
+  /\b(is|are|remains?|still)\s+(still\s+)?(pending|awaiting)\s+(your\s+)?(approval|confirmation)\b/i,
+  /\b(ready|waiting)\s+(for|to be)\s+(your\s+)?(approv|confirm)/i,
+  /\b(approve|confirm)\s+(it|this|them|each one)\s+to\s+save\b/i,
+];
+
 export function claimsUnbackedAction(text: string): boolean {
   if (/^\s*(✓|✅|✔)/m.test(text)) return true;
+  if (CARD_CLAIMS.some((re) => re.test(text))) return true;
   return text
     .split(/(?<=[.!?\n])\s+/)
     .some((sentence) => DONE_VERBS.test(sentence) && DONE_MARKERS.test(sentence));

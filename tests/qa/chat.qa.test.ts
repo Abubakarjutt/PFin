@@ -361,6 +361,24 @@ describe("a model that claims it saved something", () => {
     expect(done!.content).not.toMatch(/✓/);
   });
 
+  it("'I've prepared the transaction' with no card is caught, and the model is made to produce the card", async () => {
+    // What really happened: the model said the transaction was prepared and never called the action.
+    script.push(() => "I've prepared the transaction for 2170 in Shopping.");
+    script.push((_m, n) => call(n, "add_pf_transaction", spend("Shopping", 2170, { category: "Shopping" })));
+    const { done } = await send({ message: "2170 for shopping" });
+    expect(seen[1]!.at(-1)!.content).toMatch(/NOTHING was saved/);
+    expect(done!.pendingActions).toHaveLength(1);
+    expect(done!.content).toMatch(/approve/i);
+  });
+
+  it("'still pending your approval' with nothing pending says so, instead of leaving you looking for a card", async () => {
+    script.push(() => "The transaction for 2170 in Shopping is still pending your approval.");
+    script.push(() => "It is waiting for your approval.");
+    const { done } = await send({ message: "where is my transaction" });
+    expect(done!.pendingActions).toHaveLength(0);
+    expect(done!.content).toMatch(/Nothing was changed/);
+  });
+
   it("an invalid proposal goes back to the model instead of becoming a dud card", async () => {
     script.push((_m, n) => call(n, "add_pf_transaction", spend("Nowhere", -5)));
     script.push((_m, n) => call(n, "add_pf_transaction", spend("Somewhere", 5)));
