@@ -5,8 +5,8 @@
 import type { EditableField } from "@/lib/a2ui/catalog";
 import { applyEdits, withEditable } from "./chat-edits";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { executeToolCall, localDateString, NAMED_TOOLS, resolvePfCategory } from "./chat.service";
-import { guessPfCategory, resolveBudgetCategory } from "./pf-categories.service";
+import { executeToolCall, localDateString, NAMED_TOOLS } from "./chat.service";
+import { resolveBudgetCategory, snapPfCategory } from "./pf-categories.service";
 import { SHARE_TOOLS, ShareError, shareOpFromCall } from "./budget-share";
 import type { ToolCall, ToolResult } from "./chat.service";
 import { coerceInput, findAppAction } from "./chat-actions";
@@ -81,15 +81,21 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
       args: {
         ...call.args,
         type: kind === "INCOME" || kind === "CREDIT" ? "INCOME" : "EXPENSE",
-        category: (() => {
-          const c = resolvePfCategory(call.args.category, ownCategories);
-          if (c !== "Other") return c;
-          // The model gave nothing usable: read it off the merchant/description.
-          return guessPfCategory(call.args.merchantName, call.args.description) ?? "Other";
-        })(),
+        // The model gave nothing usable: read it off the merchant/description.
+        category: snapPfCategory(call.args.category, ownCategories, call.args.merchantName, call.args.description),
         date: (call.args.date as string | undefined) || localDateString(),
       },
     };
+  }
+  // The generic "create a transaction" action must file under a real category too, or the spending
+  // ("Petrol") lands in a category no budget line tracks.
+  if (call.tool === "app_action") {
+    const name = String(call.args.action ?? "");
+    const input = call.args.input as Record<string, unknown> | undefined;
+    if ((name === "statementTransactions.create" || name === "statementTransactions.updateCategory") && input && typeof input.category === "string") {
+      const category = snapPfCategory(input.category, ownCategories, input.merchantName, input.description);
+      return { ...call, args: { ...call.args, input: { ...input, category } } };
+    }
   }
   if (call.tool === "set_budget") {
     return {

@@ -47,7 +47,21 @@ export function resolvePfCategory(raw: unknown, own: string[] = []): string {
   const exact = (list: readonly string[]) => list.find((c) => norm(c) === wanted);
   const partial = (list: readonly string[]) =>
     wanted.length >= 3 ? list.find((c) => norm(c).includes(wanted)) : undefined;
-  return exact(own) ?? exact(CATEGORY_NAMES) ?? partial(own) ?? partial(CATEGORY_NAMES) ?? "Other";
+  // "Petrol" isn't a built-in name but it is one of the everyday words that mean one (Fuel & Gas).
+  return exact(own) ?? exact(CATEGORY_NAMES) ?? partial(own) ?? partial(CATEGORY_NAMES) ?? guessPfCategory(raw) ?? "Other";
+}
+
+/**
+ * The category to file a transaction under, however the caller (a person, or a model through any route) named
+ * it: a category that exists first; if it doesn't resolve, one of the user's own categories whose name is in the
+ * merchant or description ("Milk Bill" paid to "Milk Bill"), then the everyday-words guess; else "Other".
+ */
+export function snapPfCategory(raw: unknown, own: string[], ...texts: unknown[]): string {
+  const c = resolvePfCategory(raw, own);
+  if (c !== "Other") return c;
+  const text = norm(texts.map((t) => String(t ?? "")).join(" "));
+  const mine = text ? own.find((o) => norm(o).length >= 3 && text.includes(norm(o))) : undefined;
+  return mine ?? guessPfCategory(...texts) ?? "Other";
 }
 
 /** Everyday words (and merchants) people use that point at one built-in category. */

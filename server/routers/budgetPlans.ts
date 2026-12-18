@@ -626,6 +626,32 @@ export const budgetPlansRouter = createTRPCRouter({
       return { started: input.start };
     }),
 
+  /**
+   * Spending filed under a category the plan doesn't track ("Petrol" while the plan tracks "Fuel & Gas")
+   * is moved into one it does, for this pay month, so the budget counts it.
+   */
+  moveSpending: orgProcedure
+    .input(z.object({ from: z.string().min(1).max(100), to: z.string().min(1).max(100) }))
+    .mutation(async ({ ctx, input }) => {
+      const active = await loadPlan(ctx.db, ctx.organisationId, { status: "ACTIVE" });
+      if (!active) throw new TRPCError({ code: "NOT_FOUND", message: "There is no live plan" });
+      const key = (c: string) => c.trim().toLowerCase();
+      const target = active.lines.find((l) => key(l.category) === key(input.to));
+      if (!target) throw new TRPCError({ code: "BAD_REQUEST", message: `"${input.to}" isn't a category your plan tracks. Add it to the plan first.` });
+      if (key(input.from) === key(input.to)) throw new TRPCError({ code: "BAD_REQUEST", message: "That is already the category it is tracked in." });
+      const rows = await ctx.db.statementTransaction.findMany({
+        where: { organisationId: ctx.organisationId, type: "DEBIT", date: { gte: dateOf(active.periodStart), lte: dateOf(localToday()) } },
+        select: { id: true, category: true },
+      });
+      const ids = rows.filter((r) => key(r.category) === key(input.from)).map((r) => r.id);
+      if (!ids.length) return { moved: 0 };
+      const r = await ctx.db.statementTransaction.updateMany({
+        where: { organisationId: ctx.organisationId, id: { in: ids } },
+        data: { category: target.category, needsCategory: false },
+      });
+      return { moved: r.count };
+    }),
+
   discardDraft: orgProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const r = await ctx.db.budgetPlan.deleteMany({ where: { id: input.id, organisationId: ctx.organisationId, status: "DRAFT" } });
     if (!r.count) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });

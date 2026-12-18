@@ -136,7 +136,7 @@ export default function BudgetPage() {
               </div>
             )}
 
-            <PlanView plan={data.active} tracking={data.tracking} tree={data.tree} onEdit={() => editPlan.mutate()} currency={currency} />
+            <PlanView plan={data.active} tracking={data.tracking} tree={data.tree} onEdit={() => editPlan.mutate()} onChanged={changed} currency={currency} />
             <ReviewPanel
               initial={data.review}
               currency={currency}

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import { trpc } from "@/lib/trpc/client";
 import { formatCurrency } from "@/lib/utils";
 import { CARD_SHADOW, COLORS, textTone, type Plan, type Tracking, type Tree } from "./types";
 import { TreeView } from "./tree-view";
@@ -74,11 +76,39 @@ export function Bar({
   );
 }
 
+/** Moves this month's spending in one category into a category the plan tracks. */
+function MoveTo({ from, options, onMoved }: { from: string; options: string[]; onMoved?: () => void }) {
+  const move = trpc.budgetPlans.moveSpending.useMutation({
+    onSuccess: (r, v) => {
+      toast.success(r.moved === 1 ? `Moved 1 transaction to ${v.to}` : `Moved ${r.moved} transactions to ${v.to}`);
+      onMoved?.();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <select
+      aria-label={`Move ${from} spending to a tracked category`}
+      className="bg-background text-muted-foreground max-w-44 rounded-md border px-2 py-1 text-xs"
+      disabled={move.isPending}
+      value=""
+      onChange={(e) => e.target.value && move.mutate({ from, to: e.target.value })}
+    >
+      <option value="">Move to…</option>
+      {[...options].sort((a, b) => a.localeCompare(b)).map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function PlanView({
   plan,
   tracking,
   tree,
   onEdit,
+  onChanged,
   currency,
 }: {
   plan: Plan;
@@ -87,6 +117,8 @@ export function PlanView({
   tree: Tree;
   /** Opens the plan for editing: rename, add or remove categories. */
   onEdit?: () => void;
+  /** Called after spending was moved into a tracked category, so the page reloads. */
+  onChanged?: () => void;
   currency: string;
 }) {
   const fmt = (n: number) => formatCurrency(n, currency);
@@ -155,15 +187,19 @@ export function PlanView({
         <div className="bg-card rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
           <h2 className="font-serif text-lg">Spending outside the plan</h2>
           <p className="text-muted-foreground mb-3 text-xs">
-            These categories have no budget line. Adjust the plan if they&apos;re here to stay.
+            These categories have no budget line, so none of this counts against the plan. If it belongs to a
+            line you already track, move it there; otherwise add a line in Edit plan.
           </p>
           <div className="divide-y text-sm">
             {tracking.unplanned.map((u) => (
-              <div key={u.category} className="flex justify-between py-2">
+              <div key={u.category} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
                   {u.category} <span className="text-muted-foreground text-xs">· {u.count}×</span>
                 </span>
-                <span className="num">{fmt(u.spent)}</span>
+                <span className="flex items-center gap-3">
+                  <MoveTo from={u.category} options={plan.lines.map((l) => l.category)} onMoved={onChanged} />
+                  <span className="num">{fmt(u.spent)}</span>
+                </span>
               </div>
             ))}
           </div>

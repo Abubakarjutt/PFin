@@ -283,3 +283,48 @@ describe("the next month", () => {
     expect(await db.budgetPlan.count({ where: { organisationId: me.orgId, status: "ACTIVE" } })).toBe(1);
   });
 });
+
+describe("spending filed under a category the plan doesn't track", () => {
+  it("shows outside the plan, and moving it makes the budget count it (Petrol -> Fuel & Gas)", async () => {
+    const me = await livePlan();
+    const fuel = "Fuel & Gas";
+    await spend(me, "Fuel Station", 6900, "Petrol");
+    await spend(me, "Car", 14000, "petrol "); // different capitals and a stray space
+    await spend(me, "Old fuel", 111, "Petrol", addDays(localToday(), -90)); // an earlier month stays as it was
+
+    const before = (await me.api.budgetPlans.current()).tracking!;
+    expect(before.lines.find((l) => l.category === fuel)!.spent).toBe(0);
+    expect(before.unplanned.find((u) => key(u.category) === "petrol")!.spent).toBe(20900);
+
+    const r = await me.api.budgetPlans.moveSpending({ from: "Petrol", to: "fuel & gas" });
+    expect(r.moved).toBe(2);
+    const after = (await me.api.budgetPlans.current()).tracking!;
+    expect(after.lines.find((l) => l.category === fuel)!.spent).toBe(20900);
+    expect(after.unplanned.find((u) => key(u.category) === "petrol")).toBeUndefined();
+    // the whole month's total is unchanged: nothing lost, nothing counted twice
+    expect(after.totals.spent).toBe(before.totals.spent);
+    // the old month's row was not touched
+    expect(await db.statementTransaction.count({ where: { organisationId: me.orgId, category: "Petrol" } })).toBe(1);
+  });
+
+  it("refuses to move into something the plan doesn't track, or onto itself, and changes nothing", async () => {
+    const me = await livePlan();
+    await spend(me, "Fuel Station", 500, "Petrol");
+    await expect(me.api.budgetPlans.moveSpending({ from: "Petrol", to: "Nonexistent Line" })).rejects.toThrow(/isn't a category your plan tracks/);
+    await expect(me.api.budgetPlans.moveSpending({ from: "Fuel & Gas", to: "fuel & gas" })).rejects.toThrow(/already/);
+    expect((await me.api.budgetPlans.current()).tracking!.unplanned.find((u) => key(u.category) === "petrol")!.spent).toBe(500);
+  });
+
+  it("only moves your own organisation's spending", async () => {
+    const me = await livePlan();
+    const stranger = await newUser();
+    await spend(stranger, "Theirs", 777, "Petrol");
+    expect((await me.api.budgetPlans.moveSpending({ from: "Petrol", to: "Fuel & Gas" })).moved).toBe(0);
+    expect(await db.statementTransaction.count({ where: { organisationId: stranger.orgId, category: "Petrol" } })).toBe(1);
+  });
+
+  it("has nothing to move for a plan that isn't live", async () => {
+    const me = await newUser();
+    await expect(me.api.budgetPlans.moveSpending({ from: "A", to: "B" })).rejects.toThrow(/no live plan/i);
+  });
+});

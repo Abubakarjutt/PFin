@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { guessPfCategory, resolveBudgetCategory } from "@/server/services/pf-categories.service";
-import { claimsUnbackedAction } from "@/server/services/chat-approval";
+import { canonicalizeCall, claimsUnbackedAction } from "@/server/services/chat-approval";
+import { resolvePfCategory, snapPfCategory } from "@/server/services/pf-categories.service";
 
 describe("guessPfCategory", () => {
   it("reads a category off everyday words", () => {
@@ -37,5 +38,33 @@ describe("claimsUnbackedAction", () => {
     // ordinary answers are left alone
     expect(claimsUnbackedAction("You can approve or reject each card below.")).toBe(false);
     expect(claimsUnbackedAction("Your groceries are PKR 37,944 so far this month.")).toBe(false);
+  });
+});
+
+describe("everyday words file under the built-in category (the 'Petrol' bug)", () => {
+  it("snaps petrol-like names to Fuel & Gas instead of inventing a category or falling to Other", () => {
+    expect(resolvePfCategory("Petrol", [])).toBe("Fuel & Gas");
+    expect(resolvePfCategory("petrol", [])).toBe("Fuel & Gas");
+    expect(resolvePfCategory("Diesel", [])).toBe("Fuel & Gas");
+    expect(resolvePfCategory("Fuel & Gas", [])).toBe("Fuel & Gas");
+  });
+
+  it("an exact category the user tracks wins over a built-in guess", () => {
+    expect(resolvePfCategory("Petrol", ["Petrol"])).toBe("Petrol");
+  });
+
+  it("an unresolved category falls back to the user's own category named in the merchant, then to the words", () => {
+    expect(snapPfCategory("Bills", ["Milk Bill", "Maid"], "Milk Bill", "Milk Bill")).toBe("Milk Bill");
+    expect(snapPfCategory("zzz", [], "Sarmad Petroleum", "diesel")).toBe("Fuel & Gas");
+    expect(snapPfCategory("zzz", [], "Mystery", "thing")).toBe("Other");
+  });
+
+  it("the generic create-transaction action is snapped too, not saved as typed", () => {
+    const call = { tool: "app_action", args: { action: "statementTransactions.create", input: { amount: 14000, type: "EXPENSE", category: "Petrol", merchantName: "Car", description: "for car" } } };
+    const out = canonicalizeCall(call, []);
+    expect((out.args.input as { category: string }).category).toBe("Fuel & Gas");
+    // other actions are untouched
+    const other = { tool: "app_action", args: { action: "goals.contribute", input: { category: "Petrol" } } };
+    expect(canonicalizeCall(other, [])).toEqual(other);
   });
 });
