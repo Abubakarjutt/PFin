@@ -72,6 +72,10 @@ export default function GoalsPage() {
 
   const totalTarget = goals.filter((g) => g.status === "ACTIVE").reduce((s, g) => s + g.targetAmount, 0);
   const totalSaved = goals.filter((g) => g.status === "ACTIVE").reduce((s, g) => s + g.currentAmount, 0);
+  // Per goal: money saved beyond one goal's target can't pay down another's.
+  const stillNeeded = goals
+    .filter((g) => g.status === "ACTIVE")
+    .reduce((s, g) => s + Math.max(0, g.targetAmount - g.currentAmount), 0);
 
   return (
     <div className="page-stack">
@@ -92,7 +96,7 @@ export default function GoalsPage() {
           items={[
             { label: "Total saved", value: fmt(totalSaved), sub: "across active goals" },
             { label: "Total target", value: fmt(totalTarget) },
-            { label: "Still needed", value: fmt(Math.max(0, totalTarget - totalSaved)) },
+            { label: "Still needed", value: fmt(stillNeeded) },
           ]}
         />
       )}

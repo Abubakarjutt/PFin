@@ -28,13 +28,13 @@ export function buildToolSummary(toolResults: ToolResult[]): string {
         case "create_crm_activity":
           return `✓ ${d?.type} activity "${d?.subject}" logged${d?.dueDate ? ` (due ${d?.dueDate})` : ""}`;
         case "create_recurring":
-          return `✓ Recurring ${String(d?.type ?? "").toLowerCase()} "${d?.name}" created — $${d?.amount} ${String(d?.frequency ?? "").toLowerCase()}, next due ${d?.nextDueDate}`;
+          return `✓ Recurring ${String(d?.type ?? "").toLowerCase()} "${d?.name}" created — ${d?.amount} ${String(d?.frequency ?? "").toLowerCase()}, next due ${d?.nextDueDate}`;
         case "mark_recurring_paid":
           return `✓ "${d?.name}" marked paid — next due ${d?.nextDueDate}`;
         case "create_goal":
-          return `✓ Goal "${d?.name}" created — target $${d?.targetAmount}${d?.targetDate ? `, by ${d?.targetDate}` : ""}`;
+          return `✓ Goal "${d?.name}" created — target ${d?.targetAmount}${d?.targetDate ? `, by ${d?.targetDate}` : ""}`;
         case "update_goal_progress":
-          return `✓ Goal "${d?.name}" progress updated to $${d?.currentAmount} / $${d?.targetAmount} (${d?.progress}%)${d?.status === "COMPLETED" ? " — 🎉 Goal achieved!" : ""}`;
+          return `✓ Goal "${d?.name}" progress updated to ${d?.currentAmount} / ${d?.targetAmount} (${d?.progress}%)${d?.status === "COMPLETED" ? " — 🎉 Goal achieved!" : ""}`;
         case "send_invoice":
           return `✓ Invoice ${d?.number} marked as sent`;
         case "void_invoice":
@@ -56,7 +56,7 @@ export function buildToolSummary(toolResults: ToolResult[]): string {
         case "create_account":
           return `✓ Account ${d?.code} — ${d?.name} (${String(d?.type ?? "").toLowerCase()}) created`;
         case "set_budget":
-          return `✓ Budget ${d?.action === "updated" ? "updated" : "created"} — ${d?.category}: $${d?.limitAmount}/${String(d?.period ?? "MONTHLY").toLowerCase()}`;
+          return `✓ Budget ${d?.action === "updated" ? "updated" : "created"} — ${d?.category}: ${d?.limitAmount}/${String(d?.period ?? "MONTHLY").toLowerCase()}`;
         case "set_budgets":
           return `✓ ${d?.saved} budget(s) saved`;
         case "set_budget_share":
@@ -97,7 +97,7 @@ export function buildToolSummary(toolResults: ToolResult[]): string {
           return `✓ ${proc?.replace(/([A-Z])/g, " $1").toLowerCase()} (${area}) done`;
         }
         case "create_watchlist":
-          return `✓ Watchlist "${d?.name}" created — alert when ${d?.category} exceeds $${d?.threshold} per ${String(d?.period ?? "").toLowerCase()}`;
+          return `✓ Watchlist "${d?.name}" created — alert when ${d?.category} exceeds ${d?.threshold} per ${String(d?.period ?? "").toLowerCase()}`;
         case "list_budgets":
         case "list_crm_leads":
         case "list_crm_deals":

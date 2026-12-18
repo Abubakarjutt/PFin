@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, orgProcedure } from "@/server/trpc";
 import { Prisma } from "@prisma/client";
 import { periodFrom, getSpentForCategory, calcWatchlistStatus } from "@/server/services/easyfinance.service";
+import { budgetPeriodStart, dateOf, localToday } from "@/server/services/pf-cycle.service";
 
 export const watchlistsRouter = createTRPCRouter({
   list: orgProcedure
@@ -19,10 +20,15 @@ export const watchlistsRouter = createTRPCRouter({
     });
 
     const now = new Date();
+    // Rows are dated at UTC midnight of the user's LOCAL day, so "up to now" runs to the end of
+    // that day; otherwise today's spending drops out whenever the local date is ahead of UTC.
+    const until = new Date(dateOf(localToday()).getTime() + 86_400_000 - 1);
+    // A monthly watch follows the pay month, like monthly budgets; the others are rolling windows.
+    const monthStart = await budgetPeriodStart(ctx.db, ctx.organisationId, "MONTHLY", now);
     return Promise.all(
       watchlists.map(async (wl) => {
-        const from = periodFrom(wl.period, now);
-        const spent = await getSpentForCategory(ctx.db, ctx.organisationId, wl.category, from, now);
+        const from = wl.period === "MONTHLY" ? monthStart : periodFrom(wl.period, now);
+        const spent = await getSpentForCategory(ctx.db, ctx.organisationId, wl.category, from, until);
         const threshold = Number(wl.threshold);
         return {
           ...wl,

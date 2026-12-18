@@ -21,8 +21,8 @@ const pakistanConfig: JurisdictionConfig = {
   code: "PAK",
   name: "Pakistan (FBR)",
   currency: "PKR",
-  fiscalYearStart: (year) => new Date(year - 1, 6, 1),
-  fiscalYearEnd:   (year) => new Date(year, 5, 30, 23, 59, 59),
+  fiscalYearStart: (year) => new Date(Date.UTC(year - 1, 6, 1)),
+  fiscalYearEnd:   (year) => new Date(Date.UTC(year, 5, 30, 23, 59, 59)),
   sections: [
     {
       id: "pak_s149",
@@ -106,8 +106,8 @@ const usaConfig: JurisdictionConfig = {
   code: "USA",
   name: "United States (IRS)",
   currency: "USD",
-  fiscalYearStart: (year) => new Date(year, 0, 1),
-  fiscalYearEnd:   (year) => new Date(year, 11, 31, 23, 59, 59),
+  fiscalYearStart: (year) => new Date(Date.UTC(year, 0, 1)),
+  fiscalYearEnd:   (year) => new Date(Date.UTC(year, 11, 31, 23, 59, 59)),
   sections: [
     {
       id: "usa_w2",
@@ -192,8 +192,8 @@ const ukConfig: JurisdictionConfig = {
   code: "UK",
   name: "United Kingdom (HMRC)",
   currency: "GBP",
-  fiscalYearStart: (year) => new Date(year, 3, 6),
-  fiscalYearEnd:   (year) => new Date(year + 1, 3, 5, 23, 59, 59),
+  fiscalYearStart: (year) => new Date(Date.UTC(year, 3, 6)),
+  fiscalYearEnd:   (year) => new Date(Date.UTC(year + 1, 3, 5, 23, 59, 59)),
   sections: [
     {
       id: "uk_employment",
@@ -279,8 +279,10 @@ export const JURISDICTIONS: Record<string, JurisdictionConfig> = {
 export const VALID_JURISDICTION_CODES = ["PAK", "USA", "UK"] as const
 export type JurisdictionCode = typeof VALID_JURISDICTION_CODES[number]
 
+// Transactions are DATE columns (UTC midnight), so a fiscal year is a UTC range:
+// local-time bounds pulled a neighbouring day into the year east or west of UTC.
 export function dateToFiscalYear(date: Date, config: JurisdictionConfig): number {
-  const yr = date.getFullYear()
+  const yr = date.getUTCFullYear()
   for (const candidate of [yr - 1, yr, yr + 1]) {
     const start = config.fiscalYearStart(candidate)
     const end   = config.fiscalYearEnd(candidate)

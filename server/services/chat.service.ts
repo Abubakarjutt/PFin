@@ -9,7 +9,7 @@ import { randomBytes } from "crypto";
 import { CATEGORY_NAMES } from "@/lib/categories";
 import { createManualPfTransaction, findActiveGoal } from "./pf-transaction.service";
 import { ownPfCategories, resolvePfCategory } from "./pf-categories.service";
-import { getSpentForCategory, periodFrom } from "./easyfinance.service";
+import { calcGoalProgress, getSpentForCategory, nextDueDateAfter, periodFrom } from "./easyfinance.service";
 import {
   budgetPeriodStart,
   closedMonthFor,
@@ -502,7 +502,8 @@ async function toolListBudgets(db: PrismaClient, organisationId: string): Promis
   const result = await Promise.all(
     budgets.map(async (b) => {
       const from = b.period === "MONTHLY" ? monthStart : periodFrom(b.period, now);
-      const spent = await getSpentForCategory(db, organisationId, b.category, from, until);
+      // Exact name, as on the Budgets page: "Food" must not also pick up "Food & Dining".
+      const spent = await getSpentForCategory(db, organisationId, b.category, from, until, "exact");
       const limit = Number(b.limitAmount);
       return {
         category: b.category,
@@ -522,31 +523,6 @@ async function toolListBudgets(db: PrismaClient, organisationId: string): Promis
 
 
 // ─── Recurring tools ──────────────────────────────────────────────────────────
-
-function nextDueDateFromFrequency(from: Date, frequency: RecurringFrequency): Date {
-  const d = new Date(from);
-  switch (frequency) {
-    case "DAILY":
-      d.setDate(d.getDate() + 1);
-      break;
-    case "WEEKLY":
-      d.setDate(d.getDate() + 7);
-      break;
-    case "FORTNIGHTLY":
-      d.setDate(d.getDate() + 14);
-      break;
-    case "MONTHLY":
-      d.setMonth(d.getMonth() + 1);
-      break;
-    case "QUARTERLY":
-      d.setMonth(d.getMonth() + 3);
-      break;
-    case "YEARLY":
-      d.setFullYear(d.getFullYear() + 1);
-      break;
-  }
-  return d;
-}
 
 async function toolCreateRecurring(
   db: PrismaClient,
@@ -577,7 +553,7 @@ async function toolCreateRecurring(
   if (!type)
     return { tool: "create_recurring", success: false, error: "type must be INCOME or EXPENSE" };
 
-  const nextDueDate = args.nextDueDate ? new Date(args.nextDueDate as string) : new Date();
+  const nextDueDate = args.nextDueDate ? new Date(args.nextDueDate as string) : dateOf(localToday());
 
   const item = await db.recurringItem.create({
     data: {
@@ -654,7 +630,7 @@ async function toolMarkRecurringPaid(
       error: `Recurring item "${id}" not found`,
     };
 
-  const newNextDueDate = nextDueDateFromFrequency(item.nextDueDate, item.frequency);
+  const newNextDueDate = nextDueDateAfter(item.nextDueDate, item.frequency);
 
   const updated = await db.recurringItem.update({
     where: { id },
@@ -722,7 +698,7 @@ async function toolListGoals(db: PrismaClient, organisationId: string): Promise<
       name: g.name,
       targetAmount: Number(g.targetAmount),
       currentAmount: Number(g.currentAmount),
-      progress: Math.min(100, Math.round((Number(g.currentAmount) / Number(g.targetAmount)) * 100)),
+      progress: calcGoalProgress(Number(g.currentAmount), Number(g.targetAmount)),
       targetDate: g.targetDate?.toISOString().slice(0, 10) ?? null,
       status: g.status,
     })),
@@ -748,7 +724,13 @@ async function toolUpdateGoalProgress(
   if (!goal)
     return { tool: "update_goal_progress", success: false, error: `Goal "${goalId}" not found` };
 
-  const newStatus: GoalStatus = currentAmount >= Number(goal.targetAmount) ? "COMPLETED" : "ACTIVE";
+  // A cancelled goal stays cancelled; only active/completed ones follow the amount.
+  const newStatus: GoalStatus =
+    goal.status === "CANCELLED"
+      ? "CANCELLED"
+      : currentAmount >= Number(goal.targetAmount) - 0.001
+        ? "COMPLETED"
+        : "ACTIVE";
 
   const updated = await db.goal.update({
     where: { id: goalId },
@@ -762,10 +744,7 @@ async function toolUpdateGoalProgress(
       name: updated.name,
       currentAmount: Number(updated.currentAmount),
       targetAmount: Number(updated.targetAmount),
-      progress: Math.min(
-        100,
-        Math.round((Number(updated.currentAmount) / Number(updated.targetAmount)) * 100)
-      ),
+      progress: calcGoalProgress(Number(updated.currentAmount), Number(updated.targetAmount)),
       status: updated.status,
     },
   };

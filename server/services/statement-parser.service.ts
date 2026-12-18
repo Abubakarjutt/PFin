@@ -84,13 +84,37 @@ export function autoDetectColumns(headers: string[]): ColumnMap {
 }
 
 export function normalizeAmount(raw: string): { amount: number; type: StatementTransactionType } {
-  const trimmed = raw.trim();
-  const isParenNeg = /^\([\d,$.]+\)$/.test(trimmed);
-  const cleaned = trimmed.replace(/[$(),\s]/g, "");
-  const isNeg = cleaned.startsWith("-") || isParenNeg;
-  const abs = Math.abs(parseFloat(cleaned.replace("-", "")));
-  if (isNaN(abs)) throw new Error(`Cannot parse amount: "${raw}"`);
-  return { amount: abs, type: isNeg ? "DEBIT" : "CREDIT" };
+  let s = raw.trim();
+  // "(1,200.00)", "1,200.00-", "1,200.00 DR" and "-1,200.00" are all money out; "CR" is money in.
+  let neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /-$/.test(s) || /\bDR\.?$/i.test(s);
+  const credit = /\bCR\.?$/i.test(s);
+  // Drop currency symbols and codes ("Rs.", "PKR", "$") and separators; keep digits and the point.
+  s = s.replace(/\b(DR|CR)\.?$/i, "").replace(/[A-Za-z]+\.?/g, "").replace(/[^\d.,]/g, "");
+  // A decimal comma ("1.200,50", "1200,5") is not a thousands comma: thousands come in threes.
+  s = /,\d{1,2}$/.test(s) ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  // Anything left must be one plain number ("1.200.50" or "" is not).
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(s)) throw new Error(`Cannot parse amount: "${raw}"`);
+  const abs = parseFloat(s);
+  if (!Number.isFinite(abs)) throw new Error(`Cannot parse amount: "${raw}"`);
+  if (credit) neg = false;
+  return { amount: abs, type: neg ? "DEBIT" : "CREDIT" };
+}
+
+/**
+ * Rows read from a statement (CSV, PDF, photo or SMS) are only as good as the
+ * parser or model that produced them. Keep what can safely become money: a real
+ * calendar date and a finite amount above zero (stored as its absolute value).
+ */
+export function sanitizeParsed<T extends { date: string; amount: number }>(rows: T[]): T[] {
+  return rows.flatMap((r) => {
+    const amount = Math.abs(Number(r.amount));
+    if (!Number.isFinite(amount) || amount <= 0 || amount >= 1e15) return [];
+    const date = String(r.date).trim().slice(0, 10);
+    const d = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date)
+      return [];
+    return [{ ...r, date, amount: Math.round(amount * 100) / 100 }];
+  });
 }
 
 function parseCSVLine(line: string): string[] {
@@ -110,7 +134,13 @@ function parseDate(raw: string): string | null {
   const s = raw.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const mdy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (mdy) return `${mdy[3]}-${mdy[1].padStart(2, "0")}-${mdy[2].padStart(2, "0")}`;
+  if (mdy) {
+    // 13/02/2025 can only be day/month; 02/13/2025 only month/day. When both
+    // fit (03/04/2025) month/day is assumed, as before.
+    const [a, b] = [Number(mdy[1]), Number(mdy[2])];
+    const [mo, da] = a > 12 && b <= 12 ? [b, a] : [a, b];
+    return `${mdy[3]}-${String(mo).padStart(2, "0")}-${String(da).padStart(2, "0")}`;
+  }
   const dmonY = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
   if (dmonY) {
     const M: Record<string, string> = { jan:"01",feb:"02",mar:"03",apr:"04",may:"05",jun:"06",jul:"07",aug:"08",sep:"09",oct:"10",nov:"11",dec:"12" };
@@ -153,7 +183,7 @@ export function parseCsvBuffer(buffer: Buffer, columnMap: ColumnMap): RawTransac
 
     result.push({ date, description: rawDesc, amount, type });
   }
-  return result;
+  return sanitizeParsed(result);
 }
 
 export function levenshteinSimilarity(a: string, b: string): number {
@@ -181,7 +211,8 @@ function descriptionMatches(a: string, b: string): boolean {
 
 export function deduplicateIncoming(transactions: RawTransaction[]): RawTransaction[] {
   const seen: RawTransaction[] = [];
-  for (const txn of transactions) {
+  // Every import path (CSV, PDF, photo, SMS) comes through here: drop rows with no usable amount or date.
+  for (const txn of sanitizeParsed(transactions)) {
     // Within a single AI parse, only deduplicate on high Levenshtein similarity —
     // the includes() check used in detectDuplicates is too broad here and can
     // incorrectly drop real transactions with short descriptions (e.g. "PURCHASE"

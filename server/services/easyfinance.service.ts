@@ -23,10 +23,11 @@ export function periodFrom(period: string, now: Date): Date {
 
 // ─── Budget helpers ───────────────────────────────────────────────────────────
 
-/** Clamp utilization to [0, 100] and round to nearest integer. */
+/** Clamp utilization to [0, 100]. Rounds down so a budget only reads 100% once it is used up. */
 export function calcBudgetUtilization(spent: number, limit: number): number {
   if (limit <= 0) return 0;
-  return Math.min(100, Math.round((spent / limit) * 100));
+  if (spent >= limit) return 100;
+  return Math.max(0, Math.floor((spent / limit) * 100));
 }
 
 /**
@@ -76,10 +77,14 @@ function nameFilter(category: string, match: CategoryMatch): any {
 
 // ─── Goal helpers ─────────────────────────────────────────────────────────────
 
-/** Progress percentage capped at 100. */
+/**
+ * Progress percentage capped at 100. Rounds down: 99.6% saved reads 99%, so a
+ * goal only shows 100% once it has really reached its target.
+ */
 export function calcGoalProgress(current: number, target: number): number {
   if (target <= 0) return 0;
-  return Math.min(100, Math.round((current / target) * 100));
+  if (current >= target - 0.001) return 100;
+  return Math.max(0, Math.floor((current / target) * 100));
 }
 
 /**
@@ -127,17 +132,17 @@ export function nextDueDateAfter(current: Date, frequency: string): Date {
   }
 }
 
-/** Multipliers to convert any frequency to a monthly equivalent. */
+/** Multipliers to convert any frequency to a monthly equivalent (a year is 365 days, 52 weeks). */
 export const MONTHLY_FACTOR: Record<string, number> = {
-  DAILY: 30,
-  WEEKLY: 4.33,
-  FORTNIGHTLY: 2.17,
+  DAILY: 365 / 12,
+  WEEKLY: 52 / 12,
+  FORTNIGHTLY: 26 / 12,
   MONTHLY: 1,
   QUARTERLY: 1 / 3,
   YEARLY: 1 / 12,
 };
 
-/** Amount * monthly factor, rounded to 2 dp. */
+/** Amount * monthly factor (unrounded; callers round the totals they show). */
 export function normalisedMonthly(amount: number, frequency: string): number {
   return amount * (MONTHLY_FACTOR[frequency] ?? 1);
 }
