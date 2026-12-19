@@ -76,10 +76,15 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
   }
   if (call.tool === "add_pf_transaction") {
     const kind = String(call.args.type ?? "EXPENSE").toUpperCase();
+    // "I spent 200 on groceries" names no shop: use what they said rather than asking.
+    const said = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const merchantName =
+      said(call.args.merchantName) || said(call.args.merchant) || said(call.args.description) || said(call.args.category) || (Number(call.args.amount) > 0 ? "Expense" : "");
     return {
       tool: call.tool,
       args: {
         ...call.args,
+        ...(merchantName ? { merchantName } : {}),
         type: kind === "INCOME" || kind === "CREDIT" ? "INCOME" : "EXPENSE",
         // The model gave nothing usable: read it off the merchant/description.
         category: snapPfCategory(call.args.category, ownCategories, call.args.merchantName, call.args.description),

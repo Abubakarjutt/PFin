@@ -82,4 +82,15 @@ describe("everyday words file under the built-in category (the 'Petrol' bug)", (
     const kept = canonicalizeCall({ tool: "app_action", args: { action: "statementTransactions.create", input: { amount: 5, type: "DEBIT", category: "Groceries", date: "2026-01-02", merchantName: "Al-Fatah", description: "weekly" } } }, []).args as Record<string, unknown>;
     expect(kept).toMatchObject({ date: "2026-01-02", merchantName: "Al-Fatah", description: "weekly" });
   });
+
+  it("add_pf_transaction without a merchant uses what the user said instead of asking", () => {
+    const a = canonicalizeCall({ tool: "add_pf_transaction", args: { amount: 200, type: "EXPENSE", category: "Groceries" } }, []).args;
+    expect(a.merchantName).toBe("Groceries");
+    const b = canonicalizeCall({ tool: "add_pf_transaction", args: { amount: 200, type: "EXPENSE", description: "grocieries" } }, []).args;
+    expect(b.merchantName).toBe("grocieries");
+    const c = canonicalizeCall({ tool: "add_pf_transaction", args: { amount: 200, merchantName: "Al-Fatah" } }, []).args;
+    expect(c.merchantName).toBe("Al-Fatah");
+    // a missing amount is still refused
+    expect(canonicalizeCall({ tool: "add_pf_transaction", args: { category: "Groceries" } }, []).args.merchantName).toBe("Groceries");
+  });
 });
