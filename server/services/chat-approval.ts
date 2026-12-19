@@ -107,6 +107,23 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
         typeof filled.category === "string"
           ? snapPfCategory(filled.category, ownCategories, String(filled.merchantName), String(filled.description))
           : filled.category;
+      // The chat's own transaction action has the editable card (merchant, amount, category,
+      // date); the generic one is read-only. Same write, so use the editable one.
+      const amount = Number(filled.amount);
+      if (!filled.goalId && Number.isFinite(amount) && amount > 0) {
+        const kind = String(filled.type ?? "DEBIT").toUpperCase();
+        return {
+          tool: "add_pf_transaction",
+          args: {
+            merchantName: filled.merchantName,
+            description: filled.description,
+            amount,
+            type: kind === "CREDIT" || kind === "INCOME" ? "INCOME" : "EXPENSE",
+            category,
+            date: filled.date,
+          },
+        };
+      }
       return { ...call, args: { ...call.args, input: { ...filled, category } } };
     }
     if (name === "statementTransactions.updateCategory" && input && typeof input.category === "string") {
