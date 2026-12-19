@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import { db, iso, newUser, today, type QaUser } from "./harness";
 import { addDays, localToday } from "@/server/services/pf-cycle.service";
 
-const spend = (who: QaUser, merchantName: string, amount: number, category: string, date = iso(today()), type: "DEBIT" | "CREDIT" = "DEBIT") =>
+const spend = (who: QaUser, merchantName: string, amount: number, category: string, date = localToday(), type: "DEBIT" | "CREDIT" = "DEBIT") =>
   who.api.statementTransactions.create({ date, description: merchantName, merchantName, amount, type, category });
 
 type Draft = Awaited<ReturnType<QaUser["api"]["budgetPlans"]["startPercentPlan"]>>;

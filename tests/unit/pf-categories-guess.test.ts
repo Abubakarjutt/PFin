@@ -67,4 +67,16 @@ describe("everyday words file under the built-in category (the 'Petrol' bug)", (
     const other = { tool: "app_action", args: { action: "goals.contribute", input: { category: "Petrol" } } };
     expect(canonicalizeCall(other, [])).toEqual(other);
   });
+
+  it("a spoken expense with no date, description or merchant is filled in, not asked for", () => {
+    const call = { tool: "app_action", args: { action: "statementTransactions.create", input: { amount: 300, type: "DEBIT", category: "yogurt" } } };
+    const input = canonicalizeCall(call, []).args.input as Record<string, unknown>;
+    expect(input.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(input.merchantName).toBe("yogurt");
+    expect(input.description).toBe("yogurt");
+    expect(input.amount).toBe(300);
+    // what the model did give is kept
+    const kept = canonicalizeCall({ tool: "app_action", args: { action: "statementTransactions.create", input: { amount: 5, type: "DEBIT", category: "Groceries", date: "2026-01-02", merchantName: "Al-Fatah", description: "weekly" } } }, []).args.input as Record<string, unknown>;
+    expect(kept).toMatchObject({ date: "2026-01-02", merchantName: "Al-Fatah", description: "weekly" });
+  });
 });

@@ -92,7 +92,24 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
   if (call.tool === "app_action") {
     const name = String(call.args.action ?? "");
     const input = call.args.input as Record<string, unknown> | undefined;
-    if ((name === "statementTransactions.create" || name === "statementTransactions.updateCategory") && input && typeof input.category === "string") {
+    // "I spent 300 on yogurt" has no date, description or merchant. Fill them in now (today; the
+    // words the user used) so the card appears instead of the model asking for what it can infer.
+    if (name === "statementTransactions.create" && input) {
+      const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+      const what = text(input.description) || text(input.merchantName) || text(input.merchant) || text(input.name) || text(input.category) || "Expense";
+      const filled = {
+        ...input,
+        date: text(input.date) || localDateString(),
+        merchantName: text(input.merchantName) || text(input.merchant) || text(input.name) || what,
+        description: text(input.description) || what,
+      };
+      const category =
+        typeof filled.category === "string"
+          ? snapPfCategory(filled.category, ownCategories, filled.merchantName, filled.description)
+          : filled.category;
+      return { ...call, args: { ...call.args, input: { ...filled, category } } };
+    }
+    if (name === "statementTransactions.updateCategory" && input && typeof input.category === "string") {
       const category = snapPfCategory(input.category, ownCategories, input.merchantName, input.description);
       return { ...call, args: { ...call.args, input: { ...input, category } } };
     }
