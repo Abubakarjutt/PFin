@@ -97,7 +97,7 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
     if (name === "statementTransactions.create" && input) {
       const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
       const what = text(input.description) || text(input.merchantName) || text(input.merchant) || text(input.name) || text(input.category) || "Expense";
-      const filled = {
+      const filled: Record<string, unknown> = {
         ...input,
         date: text(input.date) || localDateString(),
         merchantName: text(input.merchantName) || text(input.merchant) || text(input.name) || what,
@@ -105,7 +105,7 @@ export function canonicalizeCall(call: ToolCall, ownCategories: string[] = []): 
       };
       const category =
         typeof filled.category === "string"
-          ? snapPfCategory(filled.category, ownCategories, filled.merchantName, filled.description)
+          ? snapPfCategory(filled.category, ownCategories, String(filled.merchantName), String(filled.description))
           : filled.category;
       return { ...call, args: { ...call.args, input: { ...filled, category } } };
     }
