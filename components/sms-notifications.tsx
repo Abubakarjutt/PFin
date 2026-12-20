@@ -12,7 +12,10 @@ const POLL_MS = 60_000;
 // only way one goes away — approving, dismissing or restarting leaves it.
 export function SmsNotifications() {
   const utils = trpc.useUtils();
-  const { data: source } = trpc.smsImport.getSource.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const { data: source } = trpc.smsImport.getSource.useQuery(undefined, {
+    staleTime: 30_000,
+    refetchInterval: POLL_MS,
+  });
   const supported = source?.platformSupported ?? false;
   const { data: org } = trpc.org.get.useQuery(undefined, { staleTime: 60_000, enabled: supported });
   const { data: items = [] } = trpc.smsImport.notifications.useQuery(undefined, {
@@ -28,7 +31,8 @@ export function SmsNotifications() {
     // Success or failure, refetch: a failed close brings the card back.
     onSettled: () => void utils.smsImport.notifications.invalidate(),
   });
-  if (!supported || items.length === 0) return null;
+  const lostAccess = supported && source?.source?.enabled && source.source.status === "NO_ACCESS";
+  if (!supported || (items.length === 0 && !lostAccess)) return null;
   const fmt = (n: number) => formatCurrency(n, org?.currency ?? "USD");
 
   return (
@@ -36,6 +40,17 @@ export function SmsNotifications() {
       className="fixed right-6 bottom-24 z-40 flex max-h-[min(28rem,70vh)] w-80 flex-col gap-2 overflow-y-auto"
       aria-live="polite"
     >
+      {lostAccess && (
+        <div className="border-border bg-background text-foreground shrink-0 rounded-xl border border-amber-500/60 p-3 text-sm shadow-lg">
+          <p className="font-medium">📱 Trivio can&apos;t read your Messages</p>
+          <p className="text-muted-foreground">
+            New bank SMS aren&apos;t being imported. Turn Full Disk Access back on for Trivio PF.
+          </p>
+          <Link href="/settings" className="text-primary mt-1 inline-block text-xs font-semibold hover:underline">
+            Fix in Settings →
+          </Link>
+        </div>
+      )}
       {items.map((n) => {
         const body = n.flagged
           ? `${fmt(n.amount)} · ${n.counterpartyLabel ?? n.merchantName} — where did this go?`

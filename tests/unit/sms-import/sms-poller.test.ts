@@ -41,7 +41,7 @@ describe("runSmsTick", () => {
     db.smsSource.findMany.mockResolvedValue([]);
     await runSmsTick(deps());
     expect(db.smsSource.findMany.mock.calls[0]![0].where).toEqual({
-      enabled: true, status: { not: "NO_ACCESS" }, senderIds: { isEmpty: false },
+      enabled: true, senderIds: { isEmpty: false },
     });
   });
 

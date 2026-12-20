@@ -136,7 +136,9 @@ export async function runSmsTick(deps: PollerDeps): Promise<void> {
   running = true;
   try {
     const sources = await deps.db.smsSource.findMany({
-      where: { enabled: true, status: { not: "NO_ACCESS" }, senderIds: { isEmpty: false } },
+      // NO_ACCESS sources are retried too: a failed read is cheap, and the moment Full Disk
+      // Access is granted again (or restored after an update) the import resumes by itself.
+      where: { enabled: true, senderIds: { isEmpty: false } },
       select: { id: true, organisationId: true, senderIds: true, lastRowId: true },
     });
     for (const source of sources) {
